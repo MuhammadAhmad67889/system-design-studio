@@ -95,18 +95,40 @@ export interface CapacityOutputs {
   readRps: number;
   writeRps: number;
   serversNeeded: number;
+  /**
+   * Average requests in the system at peak, from Little's Law
+   * (L = λW) with W as the service time: the requests being served
+   * right now, assuming no queueing wait.
+   */
+  requestsInFlightAtPeak: number;
+  /**
+   * Average time a request spends in the system at peak, in
+   * milliseconds — L divided by λ, which is the service time when
+   * there is no queueing wait. Real latency is higher once a queue
+   * forms, so this is a floor, not a prediction.
+   */
+  timeInSystemMs: number;
+  /** Fraction of one server busy at peak, 0–1. */
+  utilizationPerServer: number;
+  /** Servers needed plus one spare (N+1 redundancy). */
+  serversWithSpare: number;
+  /** Spare capacity fraction with one spare server, 0–1. */
+  headroomWithSpare: number;
 }
 
 export function calculateCapacity(input: CapacityInputs): CapacityOutputs {
   const safe = (n: number) => (Number.isFinite(n) && n > 0 ? n : 0);
   const dau = safe(input.dailyActiveUsers);
   const rpu = safe(input.requestsPerUserPerDay);
-  const peak = safe(input.peakMultiplier) || 1;
+  // A peak multiplier or server capacity of 0 is invalid input, not
+  // a request for 1: the calculator page shows an error for those
+  // fields instead of silently substituting 1 here.
+  const peak = safe(input.peakMultiplier);
   const payloadKb = safe(input.avgPayloadKb);
   const ratio = safe(input.readWriteRatio);
   const storageMb = safe(input.storagePerUserMb);
   const retention = safe(input.retentionDays);
-  const serverRps = safe(input.serverCapacityRps) || 1;
+  const serverRps = safe(input.serverCapacityRps);
 
   const requestsPerDay = dau * rpu;
   const avgRps = requestsPerDay / 86400;
@@ -117,7 +139,39 @@ export function calculateCapacity(input: CapacityInputs): CapacityOutputs {
   const readShare = ratio / (ratio + 1);
   const readRps = peakRps * readShare;
   const writeRps = peakRps * (1 - readShare);
-  const serversNeeded = Math.max(1, Math.ceil(peakRps / serverRps));
+  // With no usable server capacity there is no server count to give:
+  // 0 marks the invalid input, and the page shows the error.
+  const serversNeeded =
+    serverRps > 0 ? Math.max(1, Math.ceil(peakRps / serverRps)) : 0;
 
-  return { requestsPerDay, avgRps, peakRps, bandwidthMbps, storageGb, readRps, writeRps, serversNeeded };
+  // One request takes 1 / serverCapacityRps seconds of service.
+  const serviceTimeSec = serverRps > 0 ? 1 / serverRps : 0;
+  const requestsInFlightAtPeak = littlesLaw(peakRps, serviceTimeSec);
+  const timeInSystemMs =
+    peakRps > 0 ? (requestsInFlightAtPeak / peakRps) * 1000 : 0;
+  const utilizationPerServer =
+    serversNeeded > 0
+      ? utilization(peakRps / serversNeeded, serviceTimeSec)
+      : 0;
+  const serversWithSpare = serversNeeded > 0 ? serversNeeded + 1 : 0;
+  const headroomWithSpare =
+    serversWithSpare > 0
+      ? 1 - utilization(peakRps / serversWithSpare, serviceTimeSec)
+      : 0;
+
+  return {
+    requestsPerDay,
+    avgRps,
+    peakRps,
+    bandwidthMbps,
+    storageGb,
+    readRps,
+    writeRps,
+    serversNeeded,
+    requestsInFlightAtPeak,
+    timeInSystemMs,
+    utilizationPerServer,
+    serversWithSpare,
+    headroomWithSpare,
+  };
 }

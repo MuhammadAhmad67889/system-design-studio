@@ -4,20 +4,32 @@
  * bottlenecks. Unknown ids 404.
  */
 
-import type { ReactNode } from 'react';
-import Link from 'next/link';
-import { notFound } from 'next/navigation';
-import { caseStudies, getCaseStudy } from '@/lib/content';
-import type { Difficulty } from '@/lib/types';
+import type { Metadata } from "next";
+import type { ReactNode } from "react";
+import Link from "next/link";
+import { ArrowLeft } from "lucide-react";
+import { notFound } from "next/navigation";
+import { caseStudies, getCaseStudy } from "@/lib/content";
+import { caseStudyDiagrams } from "@/data/case-studies";
+import { Badge, difficultyTone } from "@/components/ui/Badge";
+import { CaseStudyDiagram } from "./CaseStudyDiagram";
 
 export function generateStaticParams() {
   return caseStudies.map((study) => ({ id: study.id }));
 }
 
-function badgeTone(difficulty: Difficulty): string {
-  if (difficulty === 'Beginner') return 'bg-leaf';
-  if (difficulty === 'Intermediate') return 'bg-amber';
-  return 'bg-lilac';
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ id: string }>;
+}): Promise<Metadata> {
+  const { id } = await params;
+  const study = getCaseStudy(id);
+  if (!study) return { title: "Case study not found | System Design Studio" };
+  return {
+    title: `${study.title} | System Design Studio`,
+    description: study.problem,
+  };
 }
 
 function Section({
@@ -30,9 +42,11 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section className="rounded-lg border border-line bg-surface p-6 shadow-offset">
+    <section className="rounded-lg border border-line bg-surface p-6">
       <h2 className="text-xl font-bold">{title}</h2>
-      {intro && <p className="mt-2 text-sm leading-relaxed text-muted">{intro}</p>}
+      {intro && (
+        <p className="mt-2 text-sm leading-relaxed text-muted">{intro}</p>
+      )}
       <div className="mt-4">{children}</div>
     </section>
   );
@@ -51,20 +65,24 @@ export default async function CaseStudyPage({
   }
 
   return (
-    <main className="mx-auto w-full max-w-3xl px-4 py-10 sm:px-6">
+    <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
       <nav aria-label="Breadcrumb" className="mb-8 text-sm">
-        <Link href="/case-studies" className="text-muted underline-offset-4 hover:underline">
-          ← All case studies
+        <Link
+          href="/case-studies"
+          className="inline-flex items-center gap-1 text-muted underline-offset-4 hover:underline"
+        >
+          <ArrowLeft className="h-4 w-4" aria-hidden />
+          All case studies
         </Link>
       </nav>
 
-      <h1 className="text-3xl font-bold leading-tight sm:text-4xl">{study.title}</h1>
+      <h1 className="text-3xl font-bold leading-tight sm:text-4xl">
+        {study.title}
+      </h1>
       <p className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-        <span
-          className={`rounded-full border border-line px-2.5 py-1 font-semibold ${badgeTone(study.difficulty)}`}
-        >
+        <Badge tone={difficultyTone(study.difficulty)}>
           {study.difficulty}
-        </span>
+        </Badge>
         <span className="text-muted">About {study.estMin} min</span>
       </p>
 
@@ -73,13 +91,25 @@ export default async function CaseStudyPage({
           <p className="leading-relaxed">{study.problem}</p>
         </Section>
 
+        {caseStudyDiagrams[study.id] ? (
+          <Section
+            title="Architecture at a glance"
+            intro="The shape of the design before the details. Play the animation to follow a request through it; the caption below the diagram says the same thing in words."
+          >
+            <CaseStudyDiagram diagram={caseStudyDiagrams[study.id]} />
+          </Section>
+        ) : null}
+
         <Section
           title="2. Requirements"
           intro="Check each one off as your design covers it. If a requirement is vague, write down the assumption you are making."
         >
           <ul className="space-y-2.5">
             {study.requirements.map((requirement) => (
-              <li key={requirement} className="flex items-start gap-3 leading-relaxed">
+              <li
+                key={requirement}
+                className="flex items-start gap-3 leading-relaxed"
+              >
                 <span
                   aria-hidden="true"
                   className="mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded border border-line bg-leaf text-xs font-bold"
@@ -113,9 +143,14 @@ export default async function CaseStudyPage({
               </thead>
               <tbody>
                 {study.estimates.map((row) => (
-                  <tr key={row.label} className="border-b border-line last:border-b-0">
+                  <tr
+                    key={row.label}
+                    className="border-b border-line last:border-b-0"
+                  >
                     <td className="py-2.5 pr-4 font-medium">{row.label}</td>
-                    <td className="py-2.5 pr-4 font-mono text-sm">{row.value}</td>
+                    <td className="py-2.5 pr-4 font-mono text-sm">
+                      {row.value}
+                    </td>
                     <td className="py-2.5 text-muted">{row.note}</td>
                   </tr>
                 ))}
@@ -142,13 +177,18 @@ export default async function CaseStudyPage({
               </thead>
               <tbody>
                 {study.apis.map((api) => (
-                  <tr key={`${api.method} ${api.path}`} className="border-b border-line last:border-b-0">
+                  <tr
+                    key={`${api.method} ${api.path}`}
+                    className="border-b border-line last:border-b-0"
+                  >
                     <td className="py-2.5 pr-4">
                       <code className="rounded border border-line bg-bg px-2 py-0.5 font-mono text-xs font-semibold">
                         {api.method}
                       </code>
                     </td>
-                    <td className="py-2.5 pr-4 font-mono text-sm break-all">{api.path}</td>
+                    <td className="py-2.5 pr-4 font-mono text-sm break-all">
+                      {api.path}
+                    </td>
                     <td className="py-2.5 text-muted">{api.desc}</td>
                   </tr>
                 ))}
@@ -194,7 +234,10 @@ export default async function CaseStudyPage({
               </thead>
               <tbody>
                 {study.tradeoffs.map((row) => (
-                  <tr key={row.choice} className="border-b border-line last:border-b-0">
+                  <tr
+                    key={row.choice}
+                    className="border-b border-line last:border-b-0"
+                  >
                     <td className="py-2.5 pr-4 font-medium">{row.choice}</td>
                     <td className="py-2.5 pr-4 text-muted">{row.pro}</td>
                     <td className="py-2.5 text-muted">{row.con}</td>
@@ -215,10 +258,13 @@ export default async function CaseStudyPage({
       </div>
 
       <p className="mt-10">
-        <Link href="/case-studies" className="text-sm font-semibold underline underline-offset-4">
+        <Link
+          href="/case-studies"
+          className="text-sm font-semibold underline underline-offset-4"
+        >
           Back to all case studies
         </Link>
       </p>
-    </main>
+    </div>
   );
 }

@@ -1,33 +1,32 @@
-'use client';
+"use client";
 
 /*
  * Design Lab: drag components onto a canvas, connect them, edit their
  * details, save the design to the browser, and run a small traffic
  * simulation over it.
  *
- * State lives here: the flow (nodes and edges), undo/redo history,
- * saved projects, and the simulation. The canvas, palette and
- * properties panel are presentational and call back into this page.
+ * The flow itself (nodes and edges, undo/redo history, scenarios and
+ * the event log) lives in the shared `useLabFlow` hook; this page
+ * keeps only what is its own: the project name, save/load panels,
+ * file import/export, and the toolbar and simulation bar around the
+ * canvas.
  *
- * One deliberate omission: SVG export. React Flow draws nodes as HTML
- * divs and only edges as SVG, so serializing the pane's SVG layer
- * would export the arrows without the boxes — an incomplete file.
- * Export is left out rather than shipped broken.
+ * SVG export is a custom serializer (`lib/lab-export.ts`), not the
+ * React Flow SVG layer: React Flow draws nodes as HTML divs and only
+ * edges as SVG, so serializing that layer would export the arrows
+ * without the boxes — an incomplete file.
  */
 
-import { useCallback, useRef, useState } from 'react';
+import { useRef, useState } from "react";
+import { renderToStaticMarkup } from "react-dom/server";
+import { ReactFlowProvider } from "@xyflow/react";
+import { toPng } from "html-to-image";
 import {
-  ReactFlowProvider,
-  addEdge,
-  useEdgesState,
-  useNodesState,
-  type Connection,
-  type EdgeChangeset,
-  type NodeChangeset,
-} from '@xyflow/react';
-import {
+  Download,
+  FileCode,
   FilePlus,
   FolderOpen,
+  Image as ImageIcon,
   Maximize2,
   Pause,
   Play,
@@ -35,285 +34,203 @@ import {
   Save,
   Trash,
   Undo,
-} from 'lucide-react';
-import type { DesignProject, LabNodeData, NodeStatus } from '@/lib/types';
-import LabCanvas, { DEFAULT_EDGE_OPTIONS, type LabFlowEdge, type LabFlowNode } from '@/components/lab/LabCanvas';
-import LabPalette, { type PaletteItem } from '@/components/lab/LabPalette';
-import LabProperties from '@/components/lab/LabProperties';
+  Upload,
+} from "lucide-react";
+import type { DesignProject } from "@/lib/types";
+import {
+  DEFAULT_EDGE_OPTIONS,
+  RATE_DURATIONS,
+  flowToProject,
+  parseSavedProjects,
+  projectToFlow,
+  type LabFlowEdge,
+  type LabFlowNode,
+} from "@/lib/lab-flow";
+import {
+  flowToSvgInput,
+  parseProjectFile,
+  projectFilename,
+  serializeLabSvg,
+  serializeProjectJson,
+} from "@/lib/lab-export";
+import { KIND_ICON } from "@/lib/iso-node-svg";
+import type { NodeKind } from "@/lib/types";
+import LabCanvas from "@/components/lab/LabCanvas";
+import { useLabFlow } from "@/components/lab/useLabFlow";
+import { Button } from "@/components/ui/Button";
+import LabPalette, { type PaletteItem } from "@/components/lab/LabPalette";
+import LabProperties from "@/components/lab/LabProperties";
 
-const STORAGE_KEY = 'sds-lab-projects';
-const HISTORY_LIMIT = 50;
+const STORAGE_KEY = "sds-lab-projects";
 
 /** A small starter design so the canvas is never an empty grid. */
 function starterNodes(): LabFlowNode[] {
-  const base = (id: string, label: string, kind: LabNodeData['kind'], x: number, y: number, description: string, capacity: string): LabFlowNode => ({
+  const base = (
+    id: string,
+    label: string,
+    kind: LabFlowNode["data"]["kind"],
+    x: number,
+    y: number,
+    description: string,
+    capacity: string,
+  ): LabFlowNode => ({
     id,
-    type: 'lab',
+    type: "lab",
     position: { x, y },
-    data: { label, kind, description, capacity, status: 'healthy' },
+    data: { label, kind, description, capacity, status: "healthy" },
   });
   return [
-    base('node-users', 'Users', 'client', 40, 160, 'People using the product from their browsers.', '10k concurrent'),
-    base('node-lb', 'Load Balancer', 'lb', 280, 160, 'Spreads incoming requests across healthy servers.', '50k req / sec'),
-    base('node-app', 'App Server', 'server', 520, 160, 'Runs the application logic and talks to storage.', '4 vCPU · 8 GB RAM'),
-    base('node-db', 'SQL Database', 'db', 780, 70, 'Relational store for structured data that must stay consistent.', '500 GB · primary + replica'),
-    base('node-cache', 'Cache / Redis', 'cache', 780, 250, 'In-memory store for hot data and session state.', '8 GB · TTL 1 h'),
+    base(
+      "node-users",
+      "Users",
+      "client",
+      40,
+      160,
+      "People using the product from their browsers.",
+      "10k concurrent",
+    ),
+    base(
+      "node-lb",
+      "Load Balancer",
+      "lb",
+      280,
+      160,
+      "Spreads incoming requests across healthy servers.",
+      "50k req / sec",
+    ),
+    base(
+      "node-app",
+      "App Server",
+      "server",
+      520,
+      160,
+      "Runs the application logic and talks to storage.",
+      "4 vCPU · 8 GB RAM",
+    ),
+    base(
+      "node-db",
+      "SQL Database",
+      "db",
+      780,
+      70,
+      "Relational store for structured data that must stay consistent.",
+      "500 GB · primary + replica",
+    ),
+    base(
+      "node-cache",
+      "Cache / Redis",
+      "cache",
+      780,
+      250,
+      "In-memory store for hot data and session state.",
+      "8 GB · TTL 1 h",
+    ),
   ];
 }
 
 function starterEdges(): LabFlowEdge[] {
-  const edge = (id: string, source: string, target: string, label: string): LabFlowEdge => ({
+  const edge = (
+    id: string,
+    source: string,
+    target: string,
+    label: string,
+  ): LabFlowEdge => ({
     id,
     source,
     target,
     label,
+    data: { kind: "request" },
     ...DEFAULT_EDGE_OPTIONS,
   });
   return [
-    edge('edge-users-lb', 'node-users', 'node-lb', 'HTTPS requests'),
-    edge('edge-lb-app', 'node-lb', 'node-app', 'forwards'),
-    edge('edge-app-db', 'node-app', 'node-db', 'reads / writes'),
-    edge('edge-app-cache', 'node-app', 'node-cache', 'cache reads'),
+    edge("edge-users-lb", "node-users", "node-lb", "HTTPS requests"),
+    edge("edge-lb-app", "node-lb", "node-app", "forwards"),
+    edge("edge-app-db", "node-app", "node-db", "reads / writes"),
+    edge("edge-app-cache", "node-app", "node-cache", "cache reads"),
   ];
 }
 
-interface Snapshot {
-  nodes: LabFlowNode[];
-  edges: LabFlowEdge[];
-}
-
-interface LogEntry {
-  id: number;
-  time: string;
-  message: string;
-}
-
-type TrafficRate = 'Low' | 'Normal' | 'High';
-type Scenario = 'normal' | 'spike' | 'failure';
-
-const RATE_DURATIONS: Record<TrafficRate, number> = {
-  Low: 2.4,
-  Normal: 1.2,
-  High: 0.6,
-};
-
 function readSavedProjects(): DesignProject[] {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed: unknown = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as DesignProject[]) : [];
-  } catch {
-    return [];
-  }
-}
-
-function projectToFlow(project: DesignProject): { nodes: LabFlowNode[]; edges: LabFlowEdge[] } {
-  return {
-    nodes: project.nodes.map((node) => ({
-      id: node.id,
-      type: 'lab' as const,
-      position: { x: node.x, y: node.y },
-      // Spread into a fresh object: the flow's data type carries an
-      // index signature that the stored type does not.
-      data: { ...node.data },
-    })),
-    edges: project.edges.map((edge) => ({
-      id: edge.id,
-      source: edge.source,
-      target: edge.target,
-      label: edge.label,
-      ...DEFAULT_EDGE_OPTIONS,
-    })),
-  };
+  if (typeof window === "undefined") return [];
+  return parseSavedProjects(window.localStorage.getItem(STORAGE_KEY));
 }
 
 function DesignLabInner() {
-  const [nodes, setNodes, onNodesChangeRaw] = useNodesState<LabFlowNode>(starterNodes());
-  const [edges, setEdges, onEdgesChangeRaw] = useEdgesState<LabFlowEdge>(starterEdges());
-  const [past, setPast] = useState<Snapshot[]>([]);
-  const [future, setFuture] = useState<Snapshot[]>([]);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const flow = useLabFlow({
+    initialNodes: starterNodes(),
+    initialEdges: starterEdges(),
+  });
+  const {
+    nodes,
+    edges,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    onReconnect,
+    tidyUp,
+    view,
+    toggleView,
+    blockedEdgeIds,
+    addNode,
+    updateNode,
+    deleteNode,
+    updateEdge,
+    deleteEdge,
+    loadFlow,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    pushHistory,
+    selectedNode,
+    selectedEdge,
+    handleSelectionChange,
+    handleNodeDragStart,
+    handleNodeDragStop,
+    refit,
+    playing,
+    togglePlaying,
+    trafficRate,
+    setTrafficRate,
+    scenario,
+    handleScenario,
+    eventLog,
+  } = flow;
 
-  const [projectId, setProjectId] = useState<string>('starter');
-  const [projectName, setProjectName] = useState('Untitled design');
+  const [projectId, setProjectId] = useState<string>("starter");
+  const [projectName, setProjectName] = useState("Untitled design");
   // Lazy initializer instead of an effect: localStorage is read once,
   // on the client, when this component first renders.
   const [savedProjects, setSavedProjects] = useState<DesignProject[]>(() =>
-    typeof window === 'undefined' ? [] : readSavedProjects(),
+    typeof window === "undefined" ? [] : readSavedProjects(),
   );
   const [showLoadPanel, setShowLoadPanel] = useState(false);
-  const [saveMessage, setSaveMessage] = useState('');
-
-  const [playing, setPlaying] = useState(false);
-  const [trafficRate, setTrafficRate] = useState<TrafficRate>('Normal');
-  const [scenario, setScenario] = useState<Scenario>('normal');
-  const [eventLog, setEventLog] = useState<LogEntry[]>([]);
-
-  const fitViewRef = useRef<() => void>(() => {});
-  const idCounter = useRef(100);
-  const logCounter = useRef(0);
-  const dragSnapshot = useRef<Snapshot | null>(null);
-  const scenarioNodeIds = useRef<string[]>([]);
-
-  const logEvent = useCallback((message: string) => {
-    const entry: LogEntry = {
-      id: ++logCounter.current,
-      time: new Date().toLocaleTimeString(),
-      message,
-    };
-    setEventLog((log) => [entry, ...log].slice(0, 30));
-  }, []);
-
-  // Push the current flow onto the undo stack before a discrete change.
-  const pushHistory = useCallback(() => {
-    setPast((previous) => [...previous.slice(-(HISTORY_LIMIT - 1)), { nodes, edges }]);
-    setFuture([]);
-  }, [nodes, edges]);
-
-  function undo() {
-    const previous = past[past.length - 1];
-    if (!previous) return;
-    setFuture((next) => [{ nodes, edges }, ...next]);
-    setPast(past.slice(0, -1));
-    setNodes(previous.nodes);
-    setEdges(previous.edges);
-  }
-
-  function redo() {
-    const next = future[0];
-    if (!next) return;
-    setPast((previous) => [...previous, { nodes, edges }]);
-    setFuture(future.slice(1));
-    setNodes(next.nodes);
-    setEdges(next.edges);
-  }
-
-  const onNodesChange = useCallback(
-    (changes: NodeChangeset<LabFlowNode>) => {
-      // Deletions (Backspace key or the panel button) are discrete
-      // changes, so they go on the undo stack. Drags and selections
-      // do not: a drag commits once, when it ends.
-      if (changes.getByType('remove').length > 0) {
-        pushHistory();
-      }
-      onNodesChangeRaw(changes);
-    },
-    [onNodesChangeRaw, pushHistory],
-  );
-
-  const onEdgesChange = useCallback(
-    (changes: EdgeChangeset<LabFlowEdge>) => {
-      if (changes.getByType('remove').length > 0) {
-        pushHistory();
-      }
-      onEdgesChangeRaw(changes);
-    },
-    [onEdgesChangeRaw, pushHistory],
-  );
-
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      pushHistory();
-      setEdges((current) =>
-        addEdge({ ...connection, label: 'request', ...DEFAULT_EDGE_OPTIONS }, current),
-      );
-    },
-    [pushHistory, setEdges],
-  );
-
-  function addNode(item: PaletteItem, position?: { x: number; y: number }) {
-    pushHistory();
-    const id = `node-${++idCounter.current}`;
-    const spot = position ?? {
-      x: 120 + (nodes.length % 4) * 60,
-      y: 120 + Math.floor(nodes.length / 4) * 60,
-    };
-    const node: LabFlowNode = {
-      id,
-      type: 'lab',
-      position: spot,
-      data: {
-        label: item.label,
-        kind: item.kind,
-        description: item.description,
-        capacity: item.capacity,
-        status: 'healthy',
-      },
-    };
-    setNodes((current) => [...current, node]);
-    setSelectedNodeId(id);
-    setSelectedEdgeId(null);
-  }
-
-  function updateNode(id: string, patch: Partial<LabNodeData>) {
-    setNodes((current) =>
-      current.map((node) =>
-        node.id === id ? { ...node, data: { ...node.data, ...patch } } : node,
-      ),
-    );
-  }
-
-  function deleteNode(id: string) {
-    pushHistory();
-    setNodes((current) => current.filter((node) => node.id !== id));
-    setEdges((current) => current.filter((edge) => edge.source !== id && edge.target !== id));
-    setSelectedNodeId(null);
-  }
-
-  function updateEdge(id: string, label: string) {
-    setEdges((current) =>
-      current.map((edge) => (edge.id === id ? { ...edge, label } : edge)),
-    );
-  }
-
-  function deleteEdge(id: string) {
-    pushHistory();
-    setEdges((current) => current.filter((edge) => edge.id !== id));
-    setSelectedEdgeId(null);
-  }
+  const [saveMessage, setSaveMessage] = useState("");
+  const [importError, setImportError] = useState("");
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
 
   function handleNew() {
     pushHistory();
-    setNodes([]);
-    setEdges([]);
+    loadFlow([], []);
     setProjectId(`project-${Date.now()}`);
-    setProjectName('Untitled design');
-    setSelectedNodeId(null);
-    setSelectedEdgeId(null);
-    setSaveMessage('');
+    setProjectName("Untitled design");
+    setSaveMessage("");
   }
 
   function handleClear() {
     pushHistory();
-    setNodes([]);
-    setEdges([]);
-    setSelectedNodeId(null);
-    setSelectedEdgeId(null);
+    loadFlow([], []);
   }
 
   function handleSave() {
-    const name = projectName.trim() || 'Untitled design';
-    const project: DesignProject = {
+    const name = projectName.trim() || "Untitled design";
+    const project = flowToProject({
       id: projectId,
       name,
       updatedAt: new Date().toISOString(),
-      nodes: nodes.map((node) => ({
-        id: node.id,
-        kind: node.data.kind,
-        label: node.data.label,
-        x: node.position.x,
-        y: node.position.y,
-        data: node.data,
-      })),
-      edges: edges.map((edge) => ({
-        id: edge.id,
-        source: edge.source,
-        target: edge.target,
-        label: typeof edge.label === 'string' ? edge.label : undefined,
-      })),
-    };
+      nodes,
+      edges,
+    });
     const saved = readSavedProjects();
     const index = saved.findIndex((item) => item.id === project.id);
     if (index >= 0) {
@@ -329,13 +246,10 @@ function DesignLabInner() {
 
   function handleLoad(project: DesignProject) {
     pushHistory();
-    const flow = projectToFlow(project);
-    setNodes(flow.nodes);
-    setEdges(flow.edges);
+    const loaded = projectToFlow(project);
+    loadFlow(loaded.nodes, loaded.edges);
     setProjectId(project.id);
     setProjectName(project.name);
-    setSelectedNodeId(null);
-    setSelectedEdgeId(null);
     setShowLoadPanel(false);
     setSaveMessage(`Loaded “${project.name}”.`);
   }
@@ -346,65 +260,97 @@ function DesignLabInner() {
     setSavedProjects(saved);
   }
 
-  function restoreScenarioNodes() {
-    if (scenarioNodeIds.current.length === 0) return;
-    const ids = scenarioNodeIds.current;
-    scenarioNodeIds.current = [];
-    setNodes((current) =>
-      current.map((node) =>
-        ids.includes(node.id) ? { ...node, data: { ...node.data, status: 'healthy' } } : node,
-      ),
-    );
-  }
-
-  function setNodeStatus(id: string, status: NodeStatus) {
-    setNodes((current) =>
-      current.map((node) =>
-        node.id === id ? { ...node, data: { ...node.data, status } } : node,
-      ),
-    );
-  }
-
-  function handleScenario(next: Scenario) {
-    // Undo whatever the previous scenario did to node statuses first.
-    restoreScenarioNodes();
-    setScenario(next);
-
-    if (next === 'normal') {
-      logEvent('Traffic back to normal.');
-      return;
+  /** Download a file the browser just built, from a blob or a data URL. */
+  function downloadFile(filename: string, contents: Blob | string) {
+    const url =
+      typeof contents === "string" ? contents : URL.createObjectURL(contents);
+    const anchor = document.createElement("a");
+    anchor.href = url;
+    anchor.download = filename;
+    anchor.click();
+    if (typeof contents !== "string") {
+      // Let the download start before releasing the object URL.
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
+  }
 
-    if (next === 'spike') {
-      const target = nodes.find((node) => node.data.kind === 'server' || node.data.kind === 'service');
-      if (target) {
-        scenarioNodeIds.current = [target.id];
-        setNodeStatus(target.id, 'busy');
-        logEvent(`Traffic spike: request rate 10× normal — ${target.data.label} is busy.`);
-      } else {
-        logEvent('Traffic spike: request rate 10× normal.');
+  function handleExportJson() {
+    const name = projectName.trim() || "Untitled design";
+    const project = flowToProject({
+      id: projectId,
+      name,
+      updatedAt: new Date().toISOString(),
+      nodes,
+      edges,
+    });
+    downloadFile(
+      projectFilename(name, "json"),
+      new Blob([serializeProjectJson(project)], { type: "application/json" }),
+    );
+    setSaveMessage(`Exported “${name}” as JSON.`);
+  }
+
+  function handleImportFile(file: File) {
+    void file.text().then((text) => {
+      const result = parseProjectFile(text);
+      if ("error" in result) {
+        setImportError(result.error);
+        return;
       }
-      return;
-    }
-
-    // Node failure: take down the first server on the canvas.
-    const target =
-      nodes.find((node) => node.data.kind === 'server') ??
-      nodes.find((node) => node.data.kind === 'service');
-    if (!target) {
-      logEvent('Node failure requested, but there is no server node on the canvas to fail.');
-      return;
-    }
-    scenarioNodeIds.current = [target.id];
-    setNodeStatus(target.id, 'failed');
-    logEvent(`Node failure: ${target.data.label} is down — traffic is rerouting.`);
+      setImportError("");
+      pushHistory();
+      const loaded = projectToFlow(result.project);
+      loadFlow(loaded.nodes, loaded.edges);
+      setProjectId(result.project.id);
+      setProjectName(result.project.name);
+      setSaveMessage(`Imported “${result.project.name}”.`);
+    });
   }
 
-  const selectedNode = nodes.find((node) => node.id === selectedNodeId) ?? null;
-  const selectedEdge = edges.find((edge) => edge.id === selectedEdgeId) ?? null;
+  /** Rasterize the canvas viewport; the nodes are HTML, so a rasterizer is required. */
+  function handleExportPng() {
+    const viewport = document.querySelector(".react-flow__viewport");
+    if (!(viewport instanceof HTMLElement)) {
+      setSaveMessage("PNG export failed: the canvas was not ready.");
+      return;
+    }
+    const name = projectName.trim() || "Untitled design";
+    void toPng(viewport, {
+      cacheBust: true,
+      backgroundColor: getComputedStyle(document.body).backgroundColor,
+    })
+      .then((dataUrl) => {
+        downloadFile(projectFilename(name, "png"), dataUrl);
+        setSaveMessage(`Exported “${name}” as PNG.`);
+      })
+      .catch(() => {
+        setSaveMessage("PNG export failed: the canvas could not be captured.");
+      });
+  }
 
-  const toolbarButton =
-    'inline-flex items-center gap-1.5 rounded-md border-2 border-line bg-surface px-3 py-1.5 font-display text-sm font-bold hover:border-ink disabled:cursor-not-allowed disabled:opacity-40';
+  /** Vector export from the custom serializer, with the kind icons inlined. */
+  function handleExportSvg() {
+    const name = projectName.trim() || "Untitled design";
+    const kinds = new Set(nodes.map((node) => node.data.kind));
+    const iconInner: Partial<Record<NodeKind, string>> = {};
+    for (const kind of kinds) {
+      const Icon = KIND_ICON[kind];
+      const markup = renderToStaticMarkup(
+        // The serializer wraps the inner markup in its own <g>, so
+        // only the paths inside the icon's <svg> are kept.
+        <Icon size={16} color="#0a0d13" />,
+      );
+      iconInner[kind] = markup
+        .replace(/^<svg[^>]*>/, "")
+        .replace(/<\/svg>$/, "");
+    }
+    const svg = serializeLabSvg({ ...flowToSvgInput({ nodes, edges }), view, iconInner });
+    downloadFile(
+      projectFilename(name, "svg"),
+      new Blob([svg], { type: "image/svg+xml" }),
+    );
+    setSaveMessage(`Exported “${name}” as SVG.`);
+  }
 
   return (
     <div className="flex min-h-dvh flex-col bg-bg text-ink">
@@ -418,36 +364,80 @@ function DesignLabInner() {
               value={projectName}
               onChange={(event) => setProjectName(event.target.value)}
               aria-label="Project name"
-              className="w-full min-w-0 rounded-md border-2 border-line bg-bg px-2.5 py-1.5 font-display text-sm font-bold sm:w-56"
+              className="w-full min-w-0 rounded-md border-2 border-line-strong bg-bg px-2.5 py-1.5 font-display text-sm font-bold sm:w-56"
             />
           </label>
-          <button type="button" onClick={handleSave} className={toolbarButton}>
+          <Button variant="secondary" size="sm" onClick={handleSave}>
             <Save className="h-4 w-4" aria-hidden /> Save
-          </button>
-          <button
-            type="button"
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={() => setShowLoadPanel((value) => !value)}
             aria-expanded={showLoadPanel}
-            className={toolbarButton}
           >
             <FolderOpen className="h-4 w-4" aria-hidden /> Load
-          </button>
-          <button type="button" onClick={handleNew} className={toolbarButton}>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleNew}>
             <FilePlus className="h-4 w-4" aria-hidden /> New
-          </button>
-          <button type="button" onClick={handleClear} className={toolbarButton}>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleClear}>
             <Trash className="h-4 w-4" aria-hidden /> Clear
-          </button>
-          <button type="button" onClick={undo} disabled={past.length === 0} className={toolbarButton}>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={undo}
+            disabled={!canUndo}
+          >
             <Undo className="h-4 w-4" aria-hidden /> Undo
-          </button>
-          <button type="button" onClick={redo} disabled={future.length === 0} className={toolbarButton}>
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={redo}
+            disabled={!canRedo}
+          >
             <Redo className="h-4 w-4" aria-hidden /> Redo
-          </button>
-          <button type="button" onClick={() => fitViewRef.current()} className={toolbarButton}>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={refit}>
             <Maximize2 className="h-4 w-4" aria-hidden /> Fit view
-          </button>
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleExportJson}>
+            <Download className="h-4 w-4" aria-hidden /> Export JSON
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => fileInputRef.current?.click()}
+          >
+            <Upload className="h-4 w-4" aria-hidden /> Import JSON
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleExportPng}>
+            <ImageIcon className="h-4 w-4" aria-hidden /> Export PNG
+          </Button>
+          <Button variant="secondary" size="sm" onClick={handleExportSvg}>
+            <FileCode className="h-4 w-4" aria-hidden /> Export SVG
+          </Button>
+          <input
+            ref={fileInputRef}
+            type="file"
+            accept=".json,application/json"
+            className="hidden"
+            aria-label="Import a design JSON file"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              if (file) handleImportFile(file);
+              // Reset so importing the same file twice still fires.
+              event.target.value = "";
+            }}
+          />
         </div>
+        {importError && (
+          <p className="mt-2 text-sm text-danger" role="alert">
+            {importError}
+          </p>
+        )}
         {saveMessage && (
           <p className="mt-2 text-sm text-muted" role="status">
             {saveMessage}
@@ -463,26 +453,31 @@ function DesignLabInner() {
             ) : (
               <ul className="mt-2 space-y-2">
                 {savedProjects.map((project) => (
-                  <li key={project.id} className="flex flex-wrap items-center gap-2 text-sm">
-                    <button
-                      type="button"
+                  <li
+                    key={project.id}
+                    className="flex flex-wrap items-center gap-2 text-sm"
+                  >
+                    <Button
+                      variant="ghost"
+                      size="sm"
                       onClick={() => handleLoad(project)}
-                      className="font-bold underline"
+                      className="px-1 underline"
                     >
                       {project.name}
-                    </button>
+                    </Button>
                     <span className="text-muted">
-                      {project.nodes.length} nodes ·{' '}
+                      {project.nodes.length} nodes ·{" "}
                       {new Date(project.updatedAt).toLocaleString()}
                     </span>
-                    <button
-                      type="button"
+                    <Button
+                      variant="secondary"
+                      size="sm"
                       onClick={() => handleDeleteSaved(project.id)}
                       aria-label={`Delete saved project ${project.name}`}
-                      className="inline-flex items-center gap-1 rounded border border-line px-2 py-0.5 text-xs font-bold"
+                      className="h-7 px-2 text-xs"
                     >
                       <Trash className="h-3.5 w-3.5" aria-hidden /> Delete
-                    </button>
+                    </Button>
                   </li>
                 ))}
               </ul>
@@ -493,11 +488,11 @@ function DesignLabInner() {
 
       {/* Palette, canvas, properties */}
       <div className="flex flex-1 flex-col lg:min-h-0 lg:flex-row">
-        <LabPalette onAddNode={(item) => addNode(item)} />
+        <LabPalette onAddNode={(item: PaletteItem) => addNode(item)} />
 
         <div
           className={`lab-flow relative h-[480px] min-h-[420px] flex-1 lg:h-auto ${
-            playing ? '' : 'sim-paused'
+            playing ? "" : "sim-paused"
           }`}
         >
           {/* Traffic rate drives how fast the edge dashes travel. */}
@@ -508,31 +503,34 @@ function DesignLabInner() {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onReconnect={onReconnect}
             onAddNode={(item, position) => addNode(item, position)}
-            onSelectionChange={({ nodes: selectedNodes, edges: selectedEdges }) => {
-              setSelectedNodeId(selectedNodes[0]?.id ?? null);
-              setSelectedEdgeId(selectedEdges[0]?.id ?? null);
-            }}
-            onNodeDragStart={() => {
-              dragSnapshot.current = { nodes, edges };
-            }}
-            onNodeDragStop={() => {
-              if (dragSnapshot.current) {
-                setPast((previous) => [
-                  ...previous.slice(-(HISTORY_LIMIT - 1)),
-                  dragSnapshot.current as Snapshot,
-                ]);
-                setFuture([]);
-                dragSnapshot.current = null;
-              }
-            }}
-            fitViewRef={fitViewRef}
+            onSelectionChange={handleSelectionChange}
+            onNodeDragStart={handleNodeDragStart}
+            onNodeDragStop={handleNodeDragStop}
+            fitViewRef={flow.fitViewRef}
+            view={view}
+            onToggleView={toggleView}
+            onTidyUp={tidyUp}
+            blockedEdgeIds={blockedEdgeIds}
           />
         </div>
 
         <LabProperties
           selectedNode={selectedNode}
           selectedEdge={selectedEdge}
+          edgeEndpointLabels={
+            selectedEdge
+              ? {
+                  source:
+                    nodes.find((node) => node.id === selectedEdge.source)
+                      ?.data.label ?? selectedEdge.source,
+                  target:
+                    nodes.find((node) => node.id === selectedEdge.target)
+                      ?.data.label ?? selectedEdge.target,
+                }
+              : null
+          }
           onUpdateNode={updateNode}
           onDeleteNode={deleteNode}
           onUpdateEdge={updateEdge}
@@ -543,15 +541,7 @@ function DesignLabInner() {
       {/* Bottom simulation bar */}
       <footer className="border-t-2 border-line bg-surface px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
-          <button
-            type="button"
-            onClick={() => {
-              const next = !playing;
-              setPlaying(next);
-              logEvent(next ? 'Traffic started.' : 'Traffic paused.');
-            }}
-            className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-leaf px-3 py-1.5 font-display text-sm font-bold shadow-offset"
-          >
+          <Button size="sm" onClick={togglePlaying}>
             {playing ? (
               <>
                 <Pause className="h-4 w-4" aria-hidden /> Pause traffic
@@ -561,14 +551,18 @@ function DesignLabInner() {
                 <Play className="h-4 w-4" aria-hidden /> Play traffic
               </>
             )}
-          </button>
+          </Button>
 
           <label className="inline-flex items-center gap-2 text-sm">
             <span className="font-display text-xs font-bold">Traffic rate</span>
             <select
               value={trafficRate}
-              onChange={(event) => setTrafficRate(event.target.value as TrafficRate)}
-              className="rounded-md border-2 border-line bg-bg px-2 py-1.5 text-sm"
+              onChange={(event) =>
+                setTrafficRate(
+                  event.target.value as typeof trafficRate,
+                )
+              }
+              className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
             >
               <option value="Low">Low</option>
               <option value="Normal">Normal</option>
@@ -580,8 +574,12 @@ function DesignLabInner() {
             <span className="font-display text-xs font-bold">Scenario</span>
             <select
               value={scenario}
-              onChange={(event) => handleScenario(event.target.value as Scenario)}
-              className="rounded-md border-2 border-line bg-bg px-2 py-1.5 text-sm"
+              onChange={(event) =>
+                handleScenario(
+                  event.target.value as typeof scenario,
+                )
+              }
+              className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
             >
               <option value="normal">Normal</option>
               <option value="spike">Traffic spike</option>
@@ -591,18 +589,23 @@ function DesignLabInner() {
         </div>
 
         <div className="mt-3">
-          <h2 className="font-display text-xs font-bold uppercase tracking-wide text-muted">
+          <h2 className="font-display text-xs font-bold text-muted">
             Event log
           </h2>
           {eventLog.length === 0 ? (
             <p className="mt-1 text-sm text-muted">
-              Press Play traffic or pick a scenario — events will appear here.
+              Press Play traffic or pick a scenario. Events will appear here.
             </p>
           ) : (
-            <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto text-sm" aria-live="polite">
+            <ul
+              className="mt-1 max-h-32 space-y-1 overflow-y-auto text-sm"
+              aria-live="polite"
+            >
               {eventLog.map((entry) => (
                 <li key={entry.id} className="flex gap-2">
-                  <span className="shrink-0 font-mono text-xs text-muted">{entry.time}</span>
+                  <span className="shrink-0 font-mono text-xs text-muted">
+                    {entry.time}
+                  </span>
                   <span>{entry.message}</span>
                 </li>
               ))}

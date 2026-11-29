@@ -108,6 +108,17 @@ export const useProgressStore = create<ProgressState>()(
           return { labProgress: next };
         }),
     }),
-    { name: STORAGE_KEY },
+    { name: STORAGE_KEY, version: 1, migrate },
   ),
 );
+
+/*
+ * Persisted-shape migrations, keyed by the `version` above.
+ *
+ * Version 1 is the shape already in browsers, so it passes through
+ * unchanged — the mechanism exists so a future shape change can
+ * upgrade stored progress instead of silently loading stale fields.
+ */
+function migrate(persistedState: unknown): ProgressState {
+  return persistedState as ProgressState;
+}

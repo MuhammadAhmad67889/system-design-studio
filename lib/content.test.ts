@@ -15,6 +15,7 @@ import type { LabTemplate } from '@/lib/types';
 import { cheatsheets } from '@/data/cheatsheets';
 import { caseStudies } from '@/data/case-studies';
 import { quizQuestions } from '@/data/quiz';
+import { buildSearchIndex, getChapter, getLesson, searchEntries } from '@/lib/content';
 
 /** Reduce a lab template to the node/edge shapes the checker reads. */
 function templateToGraph(template: LabTemplate): { nodes: CheckNode[]; edges: CheckEdge[] } {
@@ -68,6 +69,23 @@ describe('full lessons', () => {
     }
   });
 
+  it('maps every diagram node label to exactly one kind, so the iso renderer picks one icon per label', () => {
+    const kindsByLabel = new Map<string, Set<string>>();
+    for (const lesson of Object.values(fullLessons)) {
+      for (const step of lesson.steps) {
+        for (const node of step.diagram.nodes) {
+          const kinds = kindsByLabel.get(node.label) ?? new Set<string>();
+          kinds.add(node.kind);
+          kindsByLabel.set(node.label, kinds);
+        }
+      }
+    }
+    const ambiguous = [...kindsByLabel.entries()]
+      .filter(([, kinds]) => kinds.size > 1)
+      .map(([label, kinds]) => `${label}: ${[...kinds].join(', ')}`);
+    expect(ambiguous).toEqual([]);
+  });
+
   it('keeps full lesson ids inside the curriculum', () => {
     const catalogIds = new Set(allLessons.map((l) => l.id));
     for (const id of Object.keys(fullLessons)) {
@@ -77,8 +95,16 @@ describe('full lessons', () => {
 });
 
 describe('quiz', () => {
-  it('has 10 questions', () => {
-    expect(quizQuestions).toHaveLength(10);
+  it('has 42 questions', () => {
+    expect(quizQuestions).toHaveLength(42);
+  });
+
+  it('has unique ids q1-q42', () => {
+    const ids = quizQuestions.map((q) => q.id);
+    expect(new Set(ids).size).toBe(42);
+    expect(ids.sort((a, b) => Number(a.slice(1)) - Number(b.slice(1)))).toEqual(
+      Array.from({ length: 42 }, (_, i) => `q${i + 1}`),
+    );
   });
 
   it('gives every question 4 options and an answerIndex of 0-3', () => {
@@ -90,6 +116,18 @@ describe('quiz', () => {
     }
   });
 
+  it('gives every question unique options and non-empty text, explanation and hint', () => {
+    for (const q of quizQuestions) {
+      expect(new Set(q.options).size).toBe(4);
+      expect(q.question.trim().length).toBeGreaterThan(0);
+      expect(q.explanation.trim().length).toBeGreaterThan(0);
+      expect(q.hint.trim().length).toBeGreaterThan(0);
+      for (const option of q.options) {
+        expect(option.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
   it('points every question at a real lesson', () => {
     const catalogIds = new Set(allLessons.map((l) => l.id));
     for (const q of quizQuestions) {
@@ -97,11 +135,52 @@ describe('quiz', () => {
       expect(catalogIds.has(q.lessonId as string)).toBe(true);
     }
   });
+
+  /*
+   * Coverage: the original bank asked three questions about l2, so
+   * 42 questions cover all 40 lessons: l2 has three questions and
+   * every other lesson has exactly one.
+   */
+  it('covers all 40 lessons: l2 has three questions, every other lesson has one', () => {
+    const counts = new Map<string, number>();
+    for (const q of quizQuestions) {
+      counts.set(q.lessonId as string, (counts.get(q.lessonId as string) ?? 0) + 1);
+    }
+    expect(counts.get('l2')).toBe(3);
+    const covered = [...counts.keys()];
+    expect(covered).toHaveLength(40);
+    for (const id of covered) {
+      if (id !== 'l2') expect(counts.get(id)).toBe(1);
+    }
+  });
+
+  it('matches each new question (q11-q42) to its lesson chapter topic and difficulty', () => {
+    for (const q of quizQuestions.filter((question) => Number(question.id.slice(1)) >= 11)) {
+      const lesson = getLesson(q.lessonId as string);
+      expect(lesson).toBeDefined();
+      expect(q.difficulty).toBe(lesson?.difficulty);
+      expect(q.topic).toBe(getChapter(lesson?.chapterId as string)?.title);
+    }
+  });
 });
 
 describe('cheatsheets', () => {
-  it('has 4 cheatsheets', () => {
-    expect(cheatsheets).toHaveLength(4);
+  it('has 6 cheatsheets', () => {
+    expect(cheatsheets).toHaveLength(6);
+  });
+
+  it('covers chapters 6 and 7 with the Architecture and Security sheets', () => {
+    const architecture = cheatsheets.find((sheet) => sheet.id === 'architecture-patterns');
+    expect(architecture).toBeDefined();
+    expect(architecture?.title).toBe('Architecture Patterns');
+    expect(architecture?.sections.length).toBeGreaterThanOrEqual(5);
+    expect(architecture?.relatedLessons).toEqual(['l28', 'l29', 'l30', 'l31']);
+
+    const security = cheatsheets.find((sheet) => sheet.id === 'security-fundamentals');
+    expect(security).toBeDefined();
+    expect(security?.title).toBe('Security Fundamentals');
+    expect(security?.sections.length).toBeGreaterThanOrEqual(5);
+    expect(security?.relatedLessons).toEqual(['l32', 'l33', 'l34']);
   });
 
   it('gives every cheatsheet at least 3 sections', () => {
@@ -127,6 +206,102 @@ describe('case studies', () => {
     expect(study?.requirements.length).toBeGreaterThan(0);
     expect(study?.estimates.length).toBeGreaterThan(0);
     expect(study?.apis.length).toBeGreaterThan(0);
+  });
+});
+
+describe('search', () => {
+  it('indexes lessons, cheatsheets, case studies, labs and quizzes', () => {
+    const index = buildSearchIndex();
+    const kinds = new Map<string, number>();
+    for (const entry of index) {
+      kinds.set(entry.kind, (kinds.get(entry.kind) ?? 0) + 1);
+    }
+    expect(kinds.get('lesson')).toBe(40);
+    expect(kinds.get('cheatsheet')).toBe(6);
+    // Case-study count is owned by the case-study content, not this
+    // test: pin only that the index carries at least one, including
+    // the URL shortener study this suite also checks elsewhere.
+    expect(kinds.get('case-study')).toBeGreaterThanOrEqual(1);
+    expect(index.some((entry) => entry.kind === 'case-study' && entry.id === 'url-shortener')).toBe(true);
+    expect(kinds.get('lab')).toBe(9);
+    expect(kinds.get('quiz')).toBe(quizQuestions.length);
+    for (const entry of index) {
+      expect(entry.title.trim().length).toBeGreaterThan(0);
+      expect(entry.subtitle.trim().length).toBeGreaterThan(0);
+      expect(entry.href.startsWith('/')).toBe(true);
+    }
+  });
+
+  it('returns no results for queries shorter than 2 characters', () => {
+    expect(searchEntries('')).toEqual([]);
+    expect(searchEntries('a')).toEqual([]);
+    expect(searchEntries(' ')).toEqual([]);
+  });
+
+  it('finds a lesson from a term that only appears in a lesson step', () => {
+    // "flapping" appears in the auto-scaling lesson's cooldown step.
+    const results = searchEntries('flapping');
+    expect(results.some((entry) => entry.kind === 'lesson' && entry.id === 'l8')).toBe(true);
+  });
+
+  it('finds a cheatsheet from a term in a section body', () => {
+    // "lazy loading" is the cache-aside section of the caching cheatsheet.
+    const results = searchEntries('lazy loading');
+    expect(results.some((entry) => entry.kind === 'cheatsheet' && entry.id === 'caching-patterns')).toBe(true);
+  });
+
+  it('finds the Architecture cheatsheet from a saga term', () => {
+    // "compensating action" is the language of the saga section of the Architecture sheet.
+    const results = searchEntries('compensating action');
+    expect(results.some((entry) => entry.kind === 'cheatsheet' && entry.id === 'architecture-patterns')).toBe(
+      true,
+    );
+  });
+
+  it('finds the Security cheatsheet from a secrets term', () => {
+    // "secrets manager" is the language of the hashing-and-secrets section of the Security sheet.
+    const results = searchEntries('secrets manager');
+    expect(results.some((entry) => entry.kind === 'cheatsheet' && entry.id === 'security-fundamentals')).toBe(true);
+  });
+
+  it('finds a case study from a term in its architecture', () => {
+    // "blocklist" is checked at creation time in the URL shortener design.
+    const results = searchEntries('blocklist');
+    expect(results.some((entry) => entry.kind === 'case-study' && entry.id === 'url-shortener')).toBe(true);
+  });
+
+  it('returns a quiz entry for a term from a quiz question', () => {
+    // "base62" is asked about in question q39.
+    const results = searchEntries('base62');
+    expect(results.some((entry) => entry.kind === 'quiz' && entry.id === 'q39')).toBe(true);
+  });
+
+  it('returns a lab entry for a lab title term', () => {
+    const results = searchEntries('survive a traffic spike');
+    expect(results.some((entry) => entry.kind === 'lab' && entry.id === 'lab-2')).toBe(true);
+  });
+
+  it('ranks a title match above a body match', () => {
+    // "token bucket" is the title of quiz question q28, while the
+    // reliability cheatsheet only mentions it inside a section.
+    const results = searchEntries('token bucket');
+    const quizPosition = results.findIndex((entry) => entry.kind === 'quiz' && entry.id === 'q28');
+    const sheetPosition = results.findIndex(
+      (entry) => entry.kind === 'cheatsheet' && entry.id === 'reliability-patterns',
+    );
+    expect(quizPosition).toBeGreaterThanOrEqual(0);
+    expect(sheetPosition).toBeGreaterThanOrEqual(0);
+    expect(quizPosition).toBeLessThan(sheetPosition);
+  });
+
+  it('requires every word to match somewhere in the entry', () => {
+    const results = searchEntries('cache stampede');
+    expect(results.length).toBeGreaterThan(0);
+    for (const entry of results) {
+      const haystack = `${entry.title} ${entry.subtitle} ${entry.keywords}`.toLowerCase();
+      expect(haystack).toContain('cache');
+      expect(haystack).toContain('stampede');
+    }
   });
 });
 

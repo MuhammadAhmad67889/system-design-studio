@@ -154,4 +154,34 @@ describe('calculateCapacity', () => {
     const out = calculateCapacity({ ...input, dailyActiveUsers: 10 });
     expect(out.serversNeeded).toBeGreaterThanOrEqual(1);
   });
+
+  it('derives Little’s Law outputs from peak RPS and service time', () => {
+    const out = calculateCapacity(input);
+    // Service time is 1 / 1000 RPS = 1 ms; in flight = 694.44 × 0.001.
+    expect(out.requestsInFlightAtPeak).toBeCloseTo(0.694, 2);
+    expect(out.timeInSystemMs).toBeCloseTo(1, 6);
+    // One server carries all peak traffic: 694.44 / 1000 = 69% busy.
+    expect(out.utilizationPerServer).toBeCloseTo(0.694, 2);
+  });
+
+  it('adds one spare server and reports the headroom it buys', () => {
+    const out = calculateCapacity(input);
+    expect(out.serversWithSpare).toBe(out.serversNeeded + 1);
+    // Two servers share 694.44 RPS: each 34.7% busy, 65.3% spare.
+    expect(out.headroomWithSpare).toBeCloseTo(0.653, 2);
+  });
+
+  it('does not silently treat a peak multiplier of 0 as 1', () => {
+    const out = calculateCapacity({ ...input, peakMultiplier: 0 });
+    expect(out.peakRps).toBe(0);
+    expect(out.requestsPerDay).toBe(20_000_000);
+  });
+
+  it('does not silently treat a server capacity of 0 as 1', () => {
+    const out = calculateCapacity({ ...input, serverCapacityRps: 0 });
+    expect(out.serversNeeded).toBe(0);
+    expect(out.serversWithSpare).toBe(0);
+    expect(out.utilizationPerServer).toBe(0);
+    expect(out.headroomWithSpare).toBe(0);
+  });
 });
