@@ -1,12 +1,12 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { Check } from 'lucide-react';
-import { chapters, TOTAL_LESSONS } from '@/lib/content';
-import { percentComplete } from '@/lib/progress';
-import { useProgressStore } from '@/store/progress-store';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { chapterColorClass } from '@/components/layout/MobileDrawer';
+import Link from "next/link";
+import { Check } from "lucide-react";
+import { chapters, TOTAL_LESSONS } from "@/lib/content";
+import { percentComplete } from "@/lib/progress";
+import { useProgressStore } from "@/store/progress-store";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { chapterColorClass } from "@/lib/chapter-colors";
 
 interface CourseSidebarProps {
   activeLessonId: string;
@@ -18,15 +18,23 @@ interface CourseSidebarProps {
  * Same data as the mobile drawer, different layout — the tree
  * itself is the single source of truth for chapter order.
  */
-export function CourseSidebar({ activeLessonId, className = '' }: CourseSidebarProps) {
-  const completedLessonIds = useProgressStore((state) => state.completedLessonIds);
+export function CourseSidebar({
+  activeLessonId,
+  className = "",
+}: CourseSidebarProps) {
+  const completedLessonIds = useProgressStore(
+    (state) => state.completedLessonIds,
+  );
   const completedCount = completedLessonIds.length;
 
   return (
-    <aside className={`w-full shrink-0 lg:w-[280px] ${className}`} aria-label="Course contents">
+    <aside
+      className={`w-full shrink-0 lg:w-[280px] ${className}`}
+      aria-label="Course contents"
+    >
       <div className="lg:sticky lg:top-20">
         <div className="rounded-xl border-[1.5px] border-line bg-surface p-4">
-          <p className="font-display text-xs font-bold uppercase tracking-wide text-muted">
+          <p className="font-display text-xs font-bold text-muted">
             Your progress
           </p>
           <p className="mt-1 font-mono text-sm">
@@ -47,7 +55,7 @@ export function CourseSidebar({ activeLessonId, className = '' }: CourseSidebarP
             ).length;
             return (
               <div key={chapter.id}>
-                <p className="flex items-center gap-2 px-1 font-display text-xs font-bold uppercase tracking-wide text-muted">
+                <p className="flex items-center gap-2 px-1 font-display text-xs font-bold text-muted">
                   <span
                     className={`h-3 w-3 rounded-sm border border-line ${chapterColorClass[chapter.color]}`}
                     aria-hidden
@@ -67,15 +75,18 @@ export function CourseSidebar({ activeLessonId, className = '' }: CourseSidebarP
                       <li key={lesson.id}>
                         <Link
                           href={`/learn/${lesson.id}`}
-                          aria-current={active ? 'page' : undefined}
+                          aria-current={active ? "page" : undefined}
                           className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
                             active
-                              ? 'bg-leaf font-bold text-ink'
-                              : 'text-muted hover:bg-surface hover:text-ink'
+                              ? "bg-leaf font-bold text-ink"
+                              : "text-muted hover:bg-surface hover:text-ink"
                           }`}
                         >
                           {done ? (
-                            <Check className="h-4 w-4 shrink-0 text-healthy" aria-label="Completed" />
+                            <Check
+                              className="h-4 w-4 shrink-0 text-healthy"
+                              aria-label="Completed"
+                            />
                           ) : (
                             <span
                               className="flex h-4 w-4 shrink-0 items-center justify-center font-mono text-[11px]"
@@ -84,9 +95,11 @@ export function CourseSidebar({ activeLessonId, className = '' }: CourseSidebarP
                               {lesson.number}
                             </span>
                           )}
-                          <span className="min-w-0 flex-1 truncate">{lesson.title}</span>
+                          <span className="min-w-0 flex-1 truncate">
+                            {lesson.title}
+                          </span>
                           {lesson.comingSoon ? (
-                            <span className="shrink-0 rounded-full border border-line bg-raised px-1.5 py-0.5 font-display text-[10px] font-bold text-muted">
+                            <span className="shrink-0 rounded-full border border-line bg-raised px-1.5 py-0.5 font-display text-[11px] font-bold text-muted">
                               Soon
                             </span>
                           ) : null}

@@ -5,7 +5,11 @@ interface ProgressBarProps {
   showPercent?: boolean;
 }
 
-export function ProgressBar({ value, label, showPercent = false }: ProgressBarProps) {
+export function ProgressBar({
+  value,
+  label,
+  showPercent = false,
+}: ProgressBarProps) {
   const clamped = Math.min(Math.max(Math.round(value), 0), 100);
 
   return (
@@ -18,10 +22,15 @@ export function ProgressBar({ value, label, showPercent = false }: ProgressBarPr
         aria-label={label}
         className="h-3 w-full overflow-hidden rounded-full border border-line bg-raised"
       >
-        <div className="h-full rounded-full bg-leaf-deep transition-all" style={{ width: `${clamped}%` }} />
+        <div
+          className="h-full rounded-full bg-leaf-deep"
+          style={{ width: `${clamped}%` }}
+        />
       </div>
       {showPercent ? (
-        <p className="mt-1 text-right font-mono text-xs text-muted">{clamped}%</p>
+        <p className="mt-1 text-right font-mono text-xs text-muted">
+          {clamped}%
+        </p>
       ) : null}
     </div>
   );

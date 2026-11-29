@@ -4,42 +4,148 @@
 
 /*
  * System Design Studio — design tokens.
- * Light theme is the warm cream editorial look from the spec.
- * Dark theme keeps the same tokens, darkened, so every component
- * that uses semantic colors works in both themes.
+ * Wayfind "platform" colourway, adapted: cool grey paper, blue-black
+ * ink, 2px ink rules, cobalt for what is live, amber for figures on
+ * ink. Inter for body copy, IBM Plex Mono for headings, labels and
+ * data. Every colour and font in the app goes through these tokens;
+ * components use the tokens, never literal colours.
+ *
+ * Contrast, checked against --bg in both themes: --muted, --healthy
+ * and --danger are all at least 4.5:1. --amber is a figure colour for
+ * ink plates only, never body text on paper.
  */
 :root {
-  --bg: #f3ebdd;
-  --surface: #fcf9f1;
-  --surface-raised: #fffdf7;
-  --ink: #242323;
-  --muted: #756f65;
-  --line: #d9d0c1;
-  --leaf: #d0e5b6;
-  --leaf-deep: #a8cc85;
-  --amber: #ebaf49;
-  --sky: #c8dcef;
-  --lilac: #dccef2;
-  --healthy: #8dbb83;
-  --danger: #c65b4e;
-  --shadow-offset: 3px 3px 0 0 rgba(36, 35, 35, 0.9);
+  --bg: #edf0f4;
+  --surface: #f8f9fb;
+  --surface-raised: #fbfeff;
+  --ink: #0a0d13;
+  --muted: #565b64;
+  --line: #b9bec5;
+  /* Stronger line for form controls: input/select/textarea borders
+     must reach 3:1 against the surface (4.04:1 light, 4.82:1 dark). */
+  --line-strong: #757b85;
+  --ink-rule: #34383f;
+  --accent: #2055e1;
+  --accent-ink: #ffffff;
+  --amber: #f4b522;
+  /* Ink plate: stays dark in both themes, so amber figures on it
+     always read. The plate is darker than --bg in dark mode. */
+  --plate: #0a0d13;
+  --on-plate: #edf0f4;
+  --leaf: #b3d2a8;
+  --leaf-deep: #7fae72;
+  --sky: #b9d2e8;
+  --lilac: #cfc2e8;
+  --healthy: #2e6b34;
+  --danger: #b3261e;
+
+  /* Radius: square-ish, pills only for tags. */
+  --radius-sm: 2px;
+  --radius-md: 6px;
+  --radius-lg: 10px;
+  --radius-pill: 999px;
+
+  /* Rules: hairlines between rows, 2px ink borders on surfaces. */
+  --rule-hair: 1px;
+  --rule-bar: 2px;
+
+  /* Layered shadows, only under floating surfaces — never on cards. */
+  --shadow-sm: 0 1px 2px rgb(10 13 19 / 0.08);
+  --shadow-md: 0 8px 16px -8px rgb(10 13 19 / 0.25);
+  --shadow-lg: 0 24px 40px -24px rgb(10 13 19 / 0.55);
+
+  /* Spacing rhythm, in one scale. */
+  --space-xs: 0.25rem;
+  --space-sm: 0.5rem;
+  --space-md: 1rem;
+  --space-lg: 1.5rem;
+  --space-xl: 2.5rem;
+  --space-2xl: 4rem;
+
+  /* Type scale: one display size, body copy at 1.55 line-height. */
+  --text-display: 2.75rem;
+  --leading-tight: 1.1;
+  --leading-body: 1.55;
+  --leading-relaxed: 1.7;
+
+  /* Diagram palette. The renderer reads these, so diagram fills and
+     text follow the theme instead of staying light pastels in dark. */
+  --diagram-fill-user: #ebaf49;
+  --diagram-fill-client: #c8dcef;
+  --diagram-fill-dns: #dccef2;
+  --diagram-fill-lb: #ebaf49;
+  --diagram-fill-gateway: #c8dcef;
+  --diagram-fill-server: #c8dcef;
+  --diagram-fill-db: #dccef2;
+  --diagram-fill-cache: #d0e5b6;
+  --diagram-fill-queue: #ebaf49;
+  --diagram-fill-cdn: #c8dcef;
+  --diagram-fill-service: #d0e5b6;
+  --diagram-fill-redis: #ebaf49;
+  --diagram-fill-kafka: #dccef2;
+  --diagram-fill-k8s: #c8dcef;
+  --diagram-fill-docker: #c8dcef;
+  --diagram-fill-monitoring: #d0e5b6;
+  --diagram-fill-security: #dccef2;
+  --diagram-text: #0a0d13;
+  --diagram-text-muted: #565b64;
+  --diagram-status-healthy: #8dbb83;
+  --diagram-status-busy: #ebaf49;
+  --diagram-status-degraded: #ebaf49;
+  --diagram-status-failed: #c65b4e;
+  --diagram-status-idle: #756f65;
 }
 
 .dark {
-  --bg: #1c1915;
-  --surface: #26211b;
-  --surface-raised: #2e2820;
-  --ink: #f0e9db;
-  --muted: #a89e8d;
-  --line: #4a4237;
-  --leaf: #3d5230;
-  --leaf-deep: #55703f;
-  --amber: #d99a2b;
-  --sky: #33506b;
-  --lilac: #54486e;
-  --healthy: #7fae74;
-  --danger: #d97a6c;
-  --shadow-offset: 3px 3px 0 0 rgba(0, 0, 0, 0.55);
+  --bg: #14171c;
+  --surface: #1d2127;
+  --surface-raised: #262b33;
+  --ink: #eff2f5;
+  --muted: #a9aebb;
+  --line: #3a3f47;
+  --line-strong: #858d99;
+  --ink-rule: #565d68;
+  --accent: #2f6fe8;
+  --accent-ink: #ffffff;
+  --amber: #f4b522;
+  --plate: #080b10;
+  --on-plate: #edf0f4;
+  --leaf: #33482e;
+  --leaf-deep: #47663f;
+  --sky: #2b4258;
+  --lilac: #463d5c;
+  --healthy: #93d09e;
+  --danger: #f08a7c;
+
+  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
+  --shadow-md: 0 8px 16px -8px rgb(0 0 0 / 0.55);
+  --shadow-lg: 0 24px 40px -24px rgb(0 0 0 / 0.7);
+
+  /* Dark fills stay deep so light diagram text reads on them. */
+  --diagram-fill-user: #6b4e1e;
+  --diagram-fill-client: #274b66;
+  --diagram-fill-dns: #463a63;
+  --diagram-fill-lb: #6b4e1e;
+  --diagram-fill-gateway: #274b66;
+  --diagram-fill-server: #274b66;
+  --diagram-fill-db: #463a63;
+  --diagram-fill-cache: #2f4a2c;
+  --diagram-fill-queue: #6b4e1e;
+  --diagram-fill-cdn: #274b66;
+  --diagram-fill-service: #2f4a2c;
+  --diagram-fill-redis: #6b4e1e;
+  --diagram-fill-kafka: #463a63;
+  --diagram-fill-k8s: #274b66;
+  --diagram-fill-docker: #274b66;
+  --diagram-fill-monitoring: #2f4a2c;
+  --diagram-fill-security: #463a63;
+  --diagram-text: #eff2f5;
+  --diagram-text-muted: #a9aebb;
+  --diagram-status-healthy: #5d8a55;
+  --diagram-status-busy: #8a6a2a;
+  --diagram-status-degraded: #8a6a2a;
+  --diagram-status-failed: #a34a3e;
+  --diagram-status-idle: #6e6a61;
 }
 
 @theme inline {
@@ -49,6 +155,11 @@
   --color-ink: var(--ink);
   --color-muted: var(--muted);
   --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-accent: var(--accent);
+  --color-accent-ink: var(--accent-ink);
+  --color-plate: var(--plate);
+  --color-on-plate: var(--on-plate);
   --color-leaf: var(--leaf);
   --color-leaf-deep: var(--leaf-deep);
   --color-amber: var(--amber);
@@ -56,31 +167,60 @@
   --color-lilac: var(--lilac);
   --color-healthy: var(--healthy);
   --color-danger: var(--danger);
-  --font-display: var(--font-space-mono), ui-monospace, monospace;
+  --font-display: var(--font-plex-mono), ui-monospace, monospace;
   --font-mono: var(--font-plex-mono), ui-monospace, monospace;
   --font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-  --shadow-offset: var(--shadow-offset);
+  --radius-sm: var(--radius-sm);
+  --radius-md: var(--radius-md);
+  --radius-lg: var(--radius-lg);
+  --radius-pill: var(--radius-pill);
+  --shadow-sm: var(--shadow-sm);
+  --shadow-md: var(--shadow-md);
+  --shadow-lg: var(--shadow-lg);
+  --text-display: var(--text-display);
 }
 
 html {
   scroll-behavior: smooth;
+  overflow-x: clip;
+  scrollbar-color: var(--muted) var(--bg);
 }
 
 body {
+  overflow-x: clip;
   background: var(--bg);
   color: var(--ink);
   font-family: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Headings and labels use the mono display face. */
 h1, h2, h3, h4 {
-  font-family: var(--font-space-mono), ui-monospace, monospace;
+  font-family: var(--font-plex-mono), ui-monospace, monospace;
+  letter-spacing: -0.02em;
+  text-wrap: balance;
+}
+
+::selection {
+  background: var(--amber);
+  color: var(--ink);
 }
 
 /* Visible keyboard focus everywhere. */
 :focus-visible {
   outline: 2px solid var(--ink);
   outline-offset: 2px;
+}
+
+/* React Flow paints its own attribution link in 10px pale grey
+   (#999, 2.68:1). Keep the attribution visible, just in the theme's
+   muted tone at 11px on a solid surface. */
+.react-flow__attribution {
+  font-size: 11px;
+  background: var(--surface);
+}
+.react-flow__attribution a {
+  color: var(--muted);
 }
 
 /* Simulation particles travel along an SVG path via offset-path. */
@@ -111,13 +251,39 @@ h1, h2, h3, h4 {
   animation: dash-flow 1.2s linear infinite;
 }
 
+/* Async edges read as dashed, so their kind is visible on the canvas. */
+.lab-edge-async {
+  stroke-dasharray: 4 4;
+}
+
+/*
+ * Edges touching a failed node: dimmed, and the flow animation stops
+ * — traffic is not moving across a dead connection. It comes after
+ * .sim-flow-line and .lab-edge-async so it wins on the dash pattern.
+ * Reduced motion already turns the animation off globally; this
+ * class also removes it for everyone, in either theme.
+ */
+.sim-flow-blocked {
+  opacity: 0.35;
+  stroke-dasharray: none;
+  animation: none;
+}
+
 /* Pause all simulation motion when the user asked for less motion,
-   or when playback is paused (the component adds .sim-paused). */
+   or when playback is paused (the component adds .sim-paused).
+   Hover lifts and any other transition are off too: under
+   reduced motion nothing on the page moves. */
 @media (prefers-reduced-motion: reduce) {
   .sim-particle,
   .sim-pulse,
   .sim-flow-line {
     animation: none;
+  }
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation: none !important;
   }
   html {
     scroll-behavior: auto;

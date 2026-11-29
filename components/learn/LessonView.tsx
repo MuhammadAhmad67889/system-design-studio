@@ -1,7 +1,7 @@
-'use client';
+"use client";
 
-import { useEffect, useState } from 'react';
-import Link from 'next/link';
+import { useEffect, useState } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   ArrowRight,
@@ -13,18 +13,19 @@ import {
   Lightbulb,
   Menu,
   Target,
-} from 'lucide-react';
-import { chapters, getChapter, getLesson, TOTAL_LESSONS } from '@/lib/content';
-import { followingLesson, previousLesson } from '@/lib/progress';
-import { useProgressStore } from '@/store/progress-store';
-import { useSimulationStore } from '@/store/simulation-store';
-import { SimulationPlayer } from '@/components/simulation/SimulationPlayer';
-import { CourseSidebar } from '@/components/learn/CourseSidebar';
-import { MobileDrawer } from '@/components/layout/MobileDrawer';
-import { Button } from '@/components/ui/Button';
-import { Badge, difficultyTone } from '@/components/ui/Badge';
-import { Card } from '@/components/ui/Card';
-import type { Lesson } from '@/lib/types';
+} from "lucide-react";
+import { chapters, getChapter, getLesson, TOTAL_LESSONS } from "@/lib/content";
+import { followingLesson, previousLesson } from "@/lib/progress";
+import { useProgressStore } from "@/store/progress-store";
+import { useSimulationStore } from "@/store/simulation-store";
+import { SimulationPlayer } from "@/components/simulation/SimulationPlayer";
+import { CourseSidebar } from "@/components/learn/CourseSidebar";
+import { LittlesLawWidget } from "@/components/learn/LittlesLawWidget";
+import { MobileDrawer } from "@/components/layout/MobileDrawer";
+import { Button } from "@/components/ui/Button";
+import { Badge, difficultyTone } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import type { Lesson } from "@/lib/types";
 
 interface LessonViewProps {
   lessonId: string;
@@ -36,8 +37,12 @@ export function LessonView({ lessonId }: LessonViewProps) {
 
   const completeLesson = useProgressStore((state) => state.completeLesson);
   const uncompleteLesson = useProgressStore((state) => state.uncompleteLesson);
-  const completedLessonIds = useProgressStore((state) => state.completedLessonIds);
-  const bookmarkedLessonIds = useProgressStore((state) => state.bookmarkedLessonIds);
+  const completedLessonIds = useProgressStore(
+    (state) => state.completedLessonIds,
+  );
+  const bookmarkedLessonIds = useProgressStore(
+    (state) => state.bookmarkedLessonIds,
+  );
   const toggleBookmark = useProgressStore((state) => state.toggleBookmark);
 
   const step = useSimulationStore((state) => state.step);
@@ -52,15 +57,10 @@ export function LessonView({ lessonId }: LessonViewProps) {
   }, [lesson?.id, lesson?.steps.length, initSimulation]);
 
   if (!lesson) {
-    return (
-      <div className="mx-auto w-full max-w-3xl px-4 py-16 text-center sm:px-6">
-        <h1 className="text-2xl font-bold">Lesson not found</h1>
-        <p className="mt-2 text-muted">That lesson does not exist in the curriculum.</p>
-        <div className="mt-6">
-          <Button href="/learn">Back to the curriculum</Button>
-        </div>
-      </div>
-    );
+    // Unreachable: the lesson page calls notFound() for unknown ids
+    // before this view renders. Fail loudly instead of rendering a
+    // second "not found" page that can never be reached.
+    throw new Error(`LessonView rendered with unknown lesson id: ${lessonId}`);
   }
 
   const chapter = getChapter(lesson.chapterId);
@@ -69,12 +69,12 @@ export function LessonView({ lessonId }: LessonViewProps) {
   const isCompleted = completedLessonIds.includes(lesson.id);
   const isBookmarked = bookmarkedLessonIds.includes(lesson.id);
   const hasFullContent = !lesson.comingSoon && lesson.steps.length > 0;
-  const currentStep: Lesson['steps'][number] | undefined = hasFullContent
+  const currentStep: Lesson["steps"][number] | undefined = hasFullContent
     ? lesson.steps[step]
     : undefined;
 
   return (
-    <div className="mx-auto flex w-full max-w-6xl gap-8 px-4 py-8 sm:px-6">
+    <div className="mx-auto flex w-full max-w-5xl gap-8 px-4 py-10 sm:px-6">
       <div className="hidden lg:block">
         <CourseSidebar activeLessonId={lesson.id} />
       </div>
@@ -84,17 +84,21 @@ export function LessonView({ lessonId }: LessonViewProps) {
       <article className="min-w-0 flex-1">
         {/* Lesson header */}
         <div className="flex items-center gap-2">
-          <button
-            type="button"
+          <Button
+            size="icon"
+            variant="secondary"
             onClick={() => setDrawerOpen(true)}
             aria-label="Open course menu"
-            className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl border-[1.5px] border-line bg-surface text-ink lg:hidden"
+            className="border-line bg-surface lg:hidden"
           >
             <Menu className="h-5 w-5" aria-hidden />
-          </button>
-          <nav aria-label="Breadcrumb" className="min-w-0 font-display text-xs font-bold text-muted sm:text-sm">
+          </Button>
+          <nav
+            aria-label="Breadcrumb"
+            className="min-w-0 font-display text-xs font-bold text-muted sm:text-sm"
+          >
             <Link href="/learn" className="hover:text-ink hover:underline">
-              {chapter ? chapter.title : 'Learn'}
+              {chapter ? chapter.title : "Learn"}
             </Link>
             <span aria-hidden> / </span>
             <span className="text-ink">
@@ -103,16 +107,22 @@ export function LessonView({ lessonId }: LessonViewProps) {
           </nav>
         </div>
 
-        <h1 className="mt-4 text-3xl font-bold leading-tight sm:text-4xl">{lesson.title}</h1>
+        <h1 className="mt-4 text-3xl font-bold leading-tight sm:text-4xl">
+          {lesson.title}
+        </h1>
 
         <div className="mt-3 flex flex-wrap items-center gap-2">
-          <Badge tone={difficultyTone(lesson.difficulty)}>{lesson.difficulty}</Badge>
+          <Badge tone={difficultyTone(lesson.difficulty)}>
+            {lesson.difficulty}
+          </Badge>
           <span className="inline-flex items-center gap-1 text-sm text-muted">
             <Clock className="h-4 w-4" aria-hidden />
             {lesson.durationMin} min
           </span>
           {hasFullContent ? (
-            <span className="text-sm text-muted">{lesson.steps.length} steps</span>
+            <span className="text-sm text-muted">
+              {lesson.steps.length} steps
+            </span>
           ) : null}
           {lesson.comingSoon ? <Badge>Coming soon</Badge> : null}
           {isCompleted ? (
@@ -135,8 +145,14 @@ export function LessonView({ lessonId }: LessonViewProps) {
             </h2>
             <ul className="mt-3 space-y-2">
               {lesson.objectives.map((objective) => (
-                <li key={objective} className="flex items-start gap-2 text-sm leading-relaxed sm:text-base">
-                  <Check className="mt-1 h-4 w-4 shrink-0 text-healthy" aria-hidden />
+                <li
+                  key={objective}
+                  className="flex items-start gap-2 text-sm leading-relaxed sm:text-base"
+                >
+                  <Check
+                    className="mt-1 h-4 w-4 shrink-0 text-healthy"
+                    aria-hidden
+                  />
                   {objective}
                 </li>
               ))}
@@ -147,7 +163,7 @@ export function LessonView({ lessonId }: LessonViewProps) {
         {hasFullContent && currentStep ? (
           <>
             {/* Simulation — the player renders the current step's
-                metric strip, diagram, and playback controls. */}
+ metric strip, diagram, and playback controls. */}
             <section aria-label="Simulation" className="mt-8">
               <SimulationPlayer lesson={lesson} />
             </section>
@@ -160,14 +176,14 @@ export function LessonView({ lessonId }: LessonViewProps) {
                   const active = index === step;
                   return (
                     <li key={stepItem.id}>
-                      <button
-                        type="button"
+                      <Button
+                        variant="secondary"
                         onClick={() => goToStep(index)}
-                        aria-current={active ? 'step' : undefined}
-                        className={`flex w-full items-center gap-3 rounded-xl border-[1.5px] px-4 py-3 text-left transition-colors ${
+                        aria-current={active ? "step" : undefined}
+                        className={`w-full justify-start gap-3 rounded-xl px-4 py-3 text-left h-auto ${
                           active
-                            ? 'border-ink bg-leaf shadow-offset'
-                            : 'border-line bg-surface hover:border-ink'
+                            ? "border-ink bg-leaf"
+                            : "border-line bg-surface hover:border-ink"
                         }`}
                       >
                         <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-[1.5px] border-line bg-raised font-mono text-xs font-bold">
@@ -177,17 +193,22 @@ export function LessonView({ lessonId }: LessonViewProps) {
                           {stepItem.title}
                         </span>
                         {active ? (
-                          <span className="shrink-0 font-display text-xs font-bold text-muted">
+                          <span className="shrink-0 font-display text-xs font-bold text-ink">
                             Current step
                           </span>
                         ) : null}
-                      </button>
+                      </Button>
                     </li>
                   );
                 })}
               </ol>
               <div className="mt-3 flex gap-3">
-                <Button variant="secondary" onClick={prevStep} disabled={step === 0}>
+                <Button
+                  variant="secondary"
+                  onClick={prevStep}
+                  disabled={step === 0}
+                  className="whitespace-nowrap"
+                >
                   <ChevronLeft className="h-4 w-4" aria-hidden />
                   Previous step
                 </Button>
@@ -195,6 +216,7 @@ export function LessonView({ lessonId }: LessonViewProps) {
                   variant="secondary"
                   onClick={nextStep}
                   disabled={step === lesson.steps.length - 1}
+                  className="whitespace-nowrap"
                 >
                   Next step
                   <ChevronRight className="h-4 w-4" aria-hidden />
@@ -206,7 +228,9 @@ export function LessonView({ lessonId }: LessonViewProps) {
             <section aria-label="Explanation" className="mt-8 space-y-6">
               <div>
                 <h2 className="text-xl font-bold">{currentStep.title}</h2>
-                <p className="mt-2 leading-relaxed text-ink">{currentStep.explanation}</p>
+                <p className="mt-2 leading-relaxed text-ink">
+                  {currentStep.explanation}
+                </p>
               </div>
 
               {currentStep.changed.length > 0 ? (
@@ -234,7 +258,9 @@ export function LessonView({ lessonId }: LessonViewProps) {
 
               <Card className="border-ink bg-leaf/40 p-5">
                 <h3 className="font-bold">Takeaway</h3>
-                <p className="mt-2 text-sm leading-relaxed sm:text-base">{currentStep.takeaway}</p>
+                <p className="mt-2 text-sm leading-relaxed sm:text-base">
+                  {currentStep.takeaway}
+                </p>
               </Card>
             </section>
 
@@ -246,7 +272,9 @@ export function LessonView({ lessonId }: LessonViewProps) {
                   {lesson.formulas.map((formula) => (
                     <Card key={formula.name} className="p-4">
                       <p className="font-bold">{formula.name}</p>
-                      <p className="mt-1 overflow-x-auto font-mono text-sm">{formula.expression}</p>
+                      <p className="mt-1 overflow-x-auto font-mono text-sm">
+                        {formula.expression}
+                      </p>
                       <p className="mt-1 text-sm text-muted">{formula.note}</p>
                     </Card>
                   ))}
@@ -258,7 +286,17 @@ export function LessonView({ lessonId }: LessonViewProps) {
             {lesson.summary ? (
               <section aria-label="Summary" className="mt-8">
                 <h2 className="text-lg font-bold">Summary</h2>
-                <p className="mt-2 leading-relaxed text-muted">{lesson.summary}</p>
+                <p className="mt-2 leading-relaxed text-muted">
+                  {lesson.summary}
+                </p>
+              </section>
+            ) : null}
+
+            {/* Little's Law widget: l2 only, right after the formulas
+            it practises. Every other lesson skips it. */}
+            {lesson.id === "l2" ? (
+              <section aria-label="Try Little's Law" className="mt-8">
+                <LittlesLawWidget />
               </section>
             ) : null}
           </>
@@ -267,9 +305,9 @@ export function LessonView({ lessonId }: LessonViewProps) {
           <Card className="mt-8 border-ink bg-leaf/40 p-5 sm:p-6">
             <h2 className="text-lg font-bold">This lesson is coming soon</h2>
             <p className="mt-2 text-sm leading-relaxed sm:text-base">
-              The full lesson — steps, simulation, and worked examples — is
-              still being written. The introduction and objectives above are
-              the real outline; check back soon for the finished version.
+              The steps, simulation, and worked examples are still being
+              written. The introduction and objectives above are the real
+              outline; check back soon for the finished version.
             </p>
             <div className="mt-4">
               <Button href="/learn" variant="secondary">
@@ -283,11 +321,13 @@ export function LessonView({ lessonId }: LessonViewProps) {
         <div className="mt-10 flex flex-wrap gap-3">
           <Button
             onClick={() =>
-              isCompleted ? uncompleteLesson(lesson.id) : completeLesson(lesson.id)
+              isCompleted
+                ? uncompleteLesson(lesson.id)
+                : completeLesson(lesson.id)
             }
           >
             <Check className="h-4 w-4" aria-hidden />
-            {isCompleted ? 'Completed — undo' : 'Mark complete'}
+            {isCompleted ? "Undo completion" : "Mark complete"}
           </Button>
           <Button
             variant="secondary"
@@ -296,21 +336,24 @@ export function LessonView({ lessonId }: LessonViewProps) {
           >
             <Bookmark
               className="h-4 w-4"
-              fill={isBookmarked ? 'currentColor' : 'none'}
+              fill={isBookmarked ? "currentColor" : "none"}
               aria-hidden
             />
-            {isBookmarked ? 'Bookmarked' : 'Bookmark'}
+            {isBookmarked ? "Bookmarked" : "Bookmark"}
           </Button>
         </div>
 
         {/* Prev / next lesson */}
-        <nav aria-label="More lessons" className="mt-10 grid gap-3 sm:grid-cols-2">
+        <nav
+          aria-label="More lessons"
+          className="mt-10 grid gap-3 sm:grid-cols-2"
+        >
           {prev ? (
             <Link
               href={`/learn/${prev.id}`}
               className="rounded-xl border-[1.5px] border-line bg-surface p-4 hover:border-ink"
             >
-              <span className="flex items-center gap-1 font-display text-xs font-bold uppercase tracking-wide text-muted">
+              <span className="flex items-center gap-1 font-display text-xs font-bold text-muted">
                 <ArrowLeft className="h-4 w-4" aria-hidden />
                 Previous lesson
               </span>
@@ -328,7 +371,7 @@ export function LessonView({ lessonId }: LessonViewProps) {
               href={`/learn/${next.id}`}
               className="rounded-xl border-[1.5px] border-line bg-surface p-4 text-right hover:border-ink"
             >
-              <span className="flex items-center justify-end gap-1 font-display text-xs font-bold uppercase tracking-wide text-muted">
+              <span className="flex items-center justify-end gap-1 font-display text-xs font-bold text-muted">
                 Next lesson
                 <ArrowRight className="h-4 w-4" aria-hidden />
               </span>
