@@ -16,9 +16,9 @@ export const labsPartA: Lab[] = [
     chapterId: 'foundations',
     number: 1,
     title: 'Trace a Request',
-    goal: 'Build the path one click takes from a user to a database and back — and see what breaks when one link fails.',
+    goal: 'Build the path one click takes from a user to a database and back, and see what breaks when one link fails.',
     whyItMatters:
-      'Every system is a path a request travels. If you cannot trace the path, you cannot find where it breaks — so tracing it comes first.',
+      'Every system is a path a request travels. If you cannot trace the path, you cannot find where it breaks, so tracing it comes first.',
     difficulty: 'Beginner',
     estMin: 15,
     steps: [
@@ -48,7 +48,7 @@ export const labsPartA: Lab[] = [
         title: 'Break the path, then fix it',
         instruction:
           'Delete the line between the App Server and the Database and notice what stops working: the request has nowhere to go. Then draw the line back so the path works again.',
-        hint: 'Click the line to select it, then press Backspace — or use Delete in the details panel. Deleting a line does not delete the boxes.',
+        hint: 'Click the line to select it, then press Backspace, or use Delete in the details panel. Deleting a line does not delete the boxes.',
       },
     ],
     starter: {
@@ -83,7 +83,7 @@ export const labsPartA: Lab[] = [
     solution: {
       title: 'The connected path',
       explanation:
-        'The solution is one straight path: Users → App Server → SQL Database. Draw the path before anything else, because every later decision — where to add a server, where to put a cache — is a change to this path. If you cannot see the path, you cannot see what a change will do.',
+        'The solution is one straight path: Users → App Server → SQL Database. Draw the path before anything else, because every later decision, where to add a server, where to put a cache, is a change to this path. If you cannot see the path, you cannot see what a change will do.',
       template: {
         nodes: [
           { id: 'users', kind: 'client', label: 'Users', x: 40, y: 160 },
@@ -114,7 +114,7 @@ export const labsPartA: Lab[] = [
         title: 'Add two more App Servers',
         instruction:
           'Add two App Servers from the Components palette, so there are three in total. One server can only do so much work; three can share it.',
-        hint: 'Use the App Server card in the Components palette — tap + or drag it onto the canvas.',
+        hint: 'Use the App Server card in the Components palette: tap + or drag it onto the canvas.',
         paletteItemId: 'app-server',
       },
       {
@@ -129,13 +129,13 @@ export const labsPartA: Lab[] = [
         title: 'Run the traffic-spike scenario',
         instruction:
           'Run the traffic-spike scenario using the scenario control in the lab runner. It sends a sudden rush of requests, like a crowd arriving all at once.',
-        hint: 'The scenario control is in the lab runner — it starts the spike for you.',
+        hint: 'The scenario control is in the lab runner: it starts the spike for you.',
       },
       {
         id: 's4',
         title: 'Watch the load spread',
         instruction:
-          'Watch the requests spread across the three servers. Notice one server getting busy while the others keep working — that is the load balancer sharing the work instead of letting one machine take it all.',
+          'Watch the requests spread across the three servers. Notice one server getting busy while the others keep working, that is the load balancer sharing the work instead of letting one machine take it all.',
         hint: 'A busy server is normal during a spike. The problem would be one server doing everything while the others sit idle.',
       },
     ],
@@ -242,7 +242,7 @@ export const labsPartA: Lab[] = [
         id: 's4',
         title: 'Add a read copy of the Database',
         instruction:
-          'Add a second SQL Database from the Components palette — this one is a read copy, a second copy of the same data that only answers read questions. Connect the App Server to it, so reads can go to the copy instead of the original.',
+          'Add a second SQL Database from the Components palette: this one is a read copy, a second copy of the same data that only answers read questions. Connect the App Server to it, so reads can go to the copy instead of the original.',
         hint: 'Use the SQL Database card again. The copy holds the same data; it just shares the reading work.',
         paletteItemId: 'sql-db',
       },
@@ -287,7 +287,7 @@ export const labsPartA: Lab[] = [
         kind: 'has-node',
         nodeKind: 'db',
         minCount: 2,
-        text: 'Two databases — the original and a read copy',
+        text: 'Two databases: the original and a read copy',
       },
       {
         id: 'lab-3-self',
@@ -298,7 +298,7 @@ export const labsPartA: Lab[] = [
     solution: {
       title: 'A cache in front, a read copy beside',
       explanation:
-        'The solution is Users → Load Balancer → App Server → Cache → SQL Database, plus App Server → a second SQL Database that works as a read copy. Repeat questions stop at the cache, so the database hears each question once instead of a hundred times — and reads that do reach a database can go to either copy.',
+        'The solution is Users → Load Balancer → App Server → Cache → SQL Database, plus App Server → a second SQL Database that works as a read copy. Repeat questions stop at the cache, so the database hears each question once instead of a hundred times, and reads that do reach a database can go to either copy.',
       template: {
         nodes: [
           { id: 'users', kind: 'client', label: 'Users', x: 40, y: 200 },

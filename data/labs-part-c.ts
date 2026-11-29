@@ -28,7 +28,7 @@ export const labsPartC: Lab[] = [
         title: 'Add an API Gateway',
         instruction:
           'Drag an API Gateway onto the canvas. Connect Users to the Gateway, then connect the Gateway to the App Server.',
-        hint: 'The gateway is the single front door — every request comes through it first.',
+        hint: 'The gateway is the single front door: every request comes through it first.',
         paletteItemId: 'gateway',
       },
       {
@@ -36,7 +36,7 @@ export const labsPartC: Lab[] = [
         title: 'Add an Auth Service',
         instruction:
           'Add an Auth Service and connect the Gateway to it, so the gateway can ask "who is this?" before letting anyone in.',
-        hint: 'Auth means proving who you are — a login check, not a password stored in the app.',
+        hint: 'Auth means proving who you are: a login check, not a password stored in the app.',
         paletteItemId: 'auth-service',
       },
       {
@@ -162,7 +162,7 @@ export const labsPartC: Lab[] = [
         title: 'Add Metrics',
         instruction:
           'Add a Metrics node and connect an App Server to it, so you can see request counts, errors and speed at a glance.',
-        hint: 'Metrics are numbers over time — for example, how many requests failed in the last minute.',
+        hint: 'Metrics are numbers over time, for example, how many requests failed in the last minute.',
         paletteItemId: 'metrics',
       },
       {
@@ -170,7 +170,7 @@ export const labsPartC: Lab[] = [
         title: 'Add Logging',
         instruction:
           'Add a Logging node and connect an App Server to it, so every server writes down what it did.',
-        hint: 'Logs are the written record — when a number looks wrong, the logs say why.',
+        hint: 'Logs are the written record, when a number looks wrong, the logs say why.',
         paletteItemId: 'logging',
       },
       {
@@ -206,7 +206,7 @@ export const labsPartC: Lab[] = [
         kind: 'has-node',
         nodeKind: 'server',
         minCount: 2,
-        text: 'Two App Servers — old and new',
+        text: 'Two App Servers: old and new',
       },
       {
         id: 'has-metrics',
@@ -227,7 +227,7 @@ export const labsPartC: Lab[] = [
       {
         id: 'self-both-behind-lb',
         kind: 'self',
-        text: 'Both App Servers sit behind the Load Balancer — I checked the arrows',
+        text: 'Both App Servers sit behind the Load Balancer: I checked the arrows',
       },
       {
         id: 'self-first-look',
@@ -295,7 +295,7 @@ export const labsPartC: Lab[] = [
     title: 'Design a URL Shortener',
     goal: 'Design a complete URL shortener end to end: short links in, real pages out, fast at scale.',
     whyItMatters:
-      'It is the smallest real system that still needs a gateway, a cache, a database and a plan for growth — everything the course taught, in one design.',
+      'It is the smallest real system that still needs a gateway, a cache, a database and a plan for growth: everything the course taught, in one design.',
     difficulty: 'Advanced',
     estMin: 30,
     steps: [
@@ -311,7 +311,7 @@ export const labsPartC: Lab[] = [
         title: 'Add a Cache',
         instruction:
           'Add a Cache and connect the App Server to it. The cache holds the hottest short links in memory.',
-        hint: 'A cache is fast memory in front of the database — most clicks should never reach the database.',
+        hint: 'A cache is fast memory in front of the database: most clicks should never reach the database.',
         paletteItemId: 'cache',
       },
       {
@@ -319,7 +319,7 @@ export const labsPartC: Lab[] = [
         title: 'Add a SQL Database',
         instruction:
           'Add a SQL Database and connect the App Server to it. Every short link lives here.',
-        hint: 'The database is the permanent record — the cache is only a shortcut to it.',
+        hint: 'The database is the permanent record: the cache is only a shortcut to it.',
         paletteItemId: 'sql-db',
       },
       {
@@ -390,7 +390,7 @@ export const labsPartC: Lab[] = [
     solution: {
       title: 'A complete shortener',
       explanation:
-        'Example numbers from the case study (illustrative assumptions, not real measurements): about 5M new short URLs a day and about 500M redirects a day — roughly 100 reads for every write. A 7-character base62 code gives about 3.5 trillion possible codes. Creating a link is POST /shorten; clicking one is GET /{code}, which returns a 302 redirect. The cache serves the hottest links, so most clicks never touch the database.',
+        'Example numbers from the case study (illustrative assumptions, not real measurements): about 5M new short URLs a day and about 500M redirects a day: roughly 100 reads for every write. A 7-character base62 code gives about 3.5 trillion possible codes. Creating a link is POST /shorten; clicking one is GET /{code}, which returns a 302 redirect. The cache serves the hottest links, so most clicks never touch the database.',
       template: {
         nodes: [
           { id: 'users', kind: 'client', label: 'Users', x: 40, y: 200 },

@@ -97,7 +97,7 @@ export const labsPartB: Lab[] = [
     solution: {
       title: 'Queue between the app and the worker',
       explanation:
-        'Users reach the API Gateway, the Gateway reaches the App Server, and the App Server drops slow jobs into the Queue instead of doing them itself. The worker Microservice takes jobs out of the Queue one at a time and writes the result to the SQL Database. While the worker is busy, new jobs simply wait in the queue — the user never waits.',
+        'Users reach the API Gateway, the Gateway reaches the App Server, and the App Server drops slow jobs into the Queue instead of doing them itself. The worker Microservice takes jobs out of the Queue one at a time and writes the result to the SQL Database. While the worker is busy, new jobs simply wait in the queue: the user never waits.',
       template: {
         nodes: [
           { id: 'users', kind: 'client', label: 'Users', x: 40, y: 160 },
@@ -110,7 +110,7 @@ export const labsPartB: Lab[] = [
             label: 'Microservice',
             x: 560,
             y: 320,
-            description: 'Worker — takes jobs out of the queue one at a time.',
+            description: 'Worker: takes jobs out of the queue one at a time.',
           },
           { id: 'db', kind: 'db', label: 'SQL Database', x: 820, y: 320 },
         ],
@@ -148,7 +148,7 @@ export const labsPartB: Lab[] = [
         id: 's2',
         title: 'Add a second SQL Database',
         instruction:
-          'Add a second SQL Database — a copy of the first one — and connect the App Server to it. Now both the servers and the data have a spare.',
+          'Add a second SQL Database, a copy of the first one, and connect the App Server to it. Now both the servers and the data have a spare.',
         hint: 'Use the SQL Database card in the Storage group of the palette.',
         paletteItemId: 'sql-db',
       },
@@ -157,7 +157,7 @@ export const labsPartB: Lab[] = [
         title: 'Run the node-failure scenario',
         instruction:
           'Run the node-failure scenario using the scenario control in the lab runner. It takes one server down on purpose, the way a real failure would.',
-        hint: 'The scenario control sits with the lab runner — look for the scenario button, not the canvas.',
+        hint: 'The scenario control sits with the lab runner: look for the scenario button, not the canvas.',
       },
       {
         id: 's4',
@@ -186,14 +186,14 @@ export const labsPartB: Lab[] = [
         kind: 'has-node',
         nodeKind: 'server',
         minCount: 2,
-        text: 'At least two App Servers — one spare',
+        text: 'At least two App Servers: one spare',
       },
       {
         id: 'lab-5-check-2',
         kind: 'has-node',
         nodeKind: 'db',
         minCount: 2,
-        text: 'Two databases — the original and a copy',
+        text: 'Two databases: the original and a copy',
       },
       {
         id: 'lab-5-check-4',
@@ -216,7 +216,7 @@ export const labsPartB: Lab[] = [
             label: 'App Server',
             x: 560,
             y: 320,
-            description: 'Spare server — takes over if the first server fails.',
+            description: 'Spare server: takes over if the first server fails.',
           },
           { id: 'db-1', kind: 'db', label: 'SQL Database', x: 820, y: 80 },
           {
@@ -247,7 +247,7 @@ export const labsPartB: Lab[] = [
     title: 'Split the Monolith',
     goal: 'Split one big app into small services behind one front door, so each part can change on its own.',
     whyItMatters:
-      'A monolith is simple until it is not — small services let teams move separately, but only if the seams are clean.',
+      'A monolith is simple until it is not: small services let teams move separately, but only if the seams are clean.',
     difficulty: 'Advanced',
     estMin: 25,
     steps: [
@@ -261,7 +261,7 @@ export const labsPartB: Lab[] = [
       },
       {
         id: 's2',
-        title: 'Add two Microservices — Orders and Users',
+        title: 'Add two Microservices: Orders and Users',
         instruction:
           'Add two Microservices: name one Orders and the other Users. Each service owns one job: Orders handles orders, Users handles accounts.',
         hint: 'Use the Microservice card twice, then rename each node to Orders and Users.',
@@ -272,14 +272,14 @@ export const labsPartB: Lab[] = [
         title: 'Connect the Gateway to each service',
         instruction:
           'Draw an edge from the API Gateway to the Orders service, and another edge from the Gateway to the Users service. The Gateway now routes each request to the service that owns that job.',
-        hint: 'The Gateway should have two edges going out — one to each service.',
+        hint: 'The Gateway should have two edges going out: one to each service.',
       },
       {
         id: 's4',
         title: 'Connect each service to the Database',
         instruction:
           'Draw an edge from the Orders service to the SQL Database, and another from the Users service to the Database. Both services read and write the same database.',
-        hint: 'The Database should have two edges coming in — one from each service.',
+        hint: 'The Database should have two edges coming in: one from each service.',
       },
     ],
     starter: {
@@ -331,7 +331,7 @@ export const labsPartB: Lab[] = [
     solution: {
       title: 'One front door, two services, one database',
       explanation:
-        'Users reach the API Gateway, and the Gateway routes each request to the service that owns that job: Orders or Users. Each service talks to the same SQL Database. The old Monolith App node is gone — its work is now split between the two services, so each one can change on its own.',
+        'Users reach the API Gateway, and the Gateway routes each request to the service that owns that job: Orders or Users. Each service talks to the same SQL Database. The old Monolith App node is gone: its work is now split between the two services, so each one can change on its own.',
       template: {
         nodes: [
           { id: 'users', kind: 'client', label: 'Users', x: 40, y: 160 },
