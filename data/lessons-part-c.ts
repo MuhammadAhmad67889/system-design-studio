@@ -48,7 +48,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'A popular page is served from the cache',
           'The database sees only 10 of 1,000 requests per second',
         ],
-        'A hot key is a single cached entry that a large share of traffic asks for — one popular page, one trending product, one homepage.',
+        'A hot key is a single cached entry that a large share of traffic asks for: one popular page, one trending product, one homepage.',
         'A healthy cache makes the database look idle, because it answers most requests itself.',
         {
           nodes: [
@@ -68,7 +68,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's2',
         'The key expires',
-        'Every cached entry has a time to live, and this one reaches the end of its life. The cache drops the entry, and the next request finds nothing there. That request is a cache miss, so it goes to the database. On its own, one miss is harmless — the database answers it, and the fresh result is written back into the cache. The danger is not the first miss, but what arrives with it.',
+        'Every cached entry has a time to live, and this one reaches the end of its life. The cache drops the entry, and the next request finds nothing there. That request is a cache miss, so it goes to the database. On its own, one miss is harmless: the database answers it, and the fresh result is written back into the cache. The danger is not the first miss, but what arrives with it.',
         [
           metric('Cache entry', 'Expired'),
           metric('Cache hits', '0', 'req/s', 'warn'),
@@ -99,7 +99,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's3',
         'A thousand requests stampede',
-        'The cache is empty for this key, and nothing has refilled it yet. Every request that arrives in the next moment misses the cache and goes straight to the database — hundreds of identical queries at once, all asking for the same data. The database queues them, its CPU climbs toward full, and response time jumps from 8 ms to 900 ms. This is the stampede: a crowd of requests trampling the database because the cache stopped shielding it.',
+        'The cache is empty for this key, and nothing has refilled it yet. Every request that arrives in the next moment misses the cache and goes straight to the database: hundreds of identical queries at once, all asking for the same data. The database queues them, its CPU climbs toward full, and response time jumps from 8 ms to 900 ms. This is the stampede: a crowd of requests trampling the database because the cache stopped shielding it.',
         [
           metric('Requests', '1,000', 'req/s'),
           metric('Database load', '1,000', 'req/s', 'bad'),
@@ -111,7 +111,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'The database receives 1,000 identical queries per second',
         ],
         'A stampede is also called a thundering herd: many requests waking at once and rushing the same resource, each doing work the others are already doing.',
-        'A stampede is not a traffic spike — it is the same traffic suddenly reaching the database.',
+        'A stampede is not a traffic spike: it is the same traffic suddenly reaching the database.',
         {
           nodes: [
             node('user', 'user', 'Users', 20, 150, { status: 'healthy', sublabel: '1,000 req/s' }),
@@ -130,7 +130,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's4',
         'Locking: one request rebuilds',
-        'The standard fix is request coalescing, often built with a lock. The first request to miss takes a short lock and goes to the database, while every other request waits for the result instead of making its own query. One query rebuilds the entry, the cache is refilled, and the waiting requests are answered from the fresh cache. Database load falls back to almost nothing, and response time recovers — the waiting requests are slower than a cache hit, but far faster than a stampede.',
+        'The standard fix is request coalescing, often built with a lock. The first request to miss takes a short lock and goes to the database, while every other request waits for the result instead of making its own query. One query rebuilds the entry, the cache is refilled, and the waiting requests are answered from the fresh cache. Database load falls back to almost nothing, and response time recovers: the waiting requests are slower than a cache hit, but far faster than a stampede.',
         [
           metric('Database load', '1', 'req/s', 'good'),
           metric('Waiting requests', '999', 'requests'),
@@ -239,14 +239,14 @@ export const lessonsPartC: Record<string, Lesson> = {
           'Keys are spread with hash(key) mod 4 across four nodes',
           'Each node holds about 250,000 keys',
         ],
-        'Modulo hashing is fine when the node count never changes — a fixed set of shards, for example — but cache fleets grow and shrink.',
+        'Modulo hashing is fine when the node count never changes, a fixed set of shards, for example, but cache fleets grow and shrink.',
         'Modulo hashing works until the day you add a node.',
         {
           nodes: [
             node('client', 'client', 'Clients', 20, 150, { status: 'healthy', sublabel: 'hash(key) mod 4' }),
-            node('cache-a', 'cache', 'Node 0', 260, 30, { status: 'healthy', sublabel: '250,000 keys' }),
+            node('cache-a', 'cache', 'Node 0', 260, 10, { status: 'healthy', sublabel: '250,000 keys' }),
             node('cache-b', 'cache', 'Node 1', 260, 150, { status: 'healthy', sublabel: '250,000 keys' }),
-            node('cache-c', 'cache', 'Node 2', 260, 240, { status: 'healthy', sublabel: '250,000 keys' }),
+            node('cache-c', 'cache', 'Node 2', 260, 290, { status: 'healthy', sublabel: '250,000 keys' }),
           ],
           edges: [
             edge('client', 'cache-a', 'Some keys'),
@@ -261,7 +261,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's2',
         'Adding a node reshuffles everything',
-        'Traffic grows, so a fifth node joins. Now the formula is hash(key) mod 5, and almost every key lands somewhere different — a key that was on node 2 moves to node 0, another moves to node 4. About 800,000 of the million keys change owner, so nearly every request misses the cache at once and floods the database. Adding capacity to help has caused the very stampede the cache was there to prevent.',
+        'Traffic grows, so a fifth node joins. Now the formula is hash(key) mod 5, and almost every key lands somewhere different: a key that was on node 2 moves to node 0, another moves to node 4. About 800,000 of the million keys change owner, so nearly every request misses the cache at once and floods the database. Adding capacity to help has caused the very stampede the cache was there to prevent.',
         [
           metric('Cache nodes', '5'),
           metric('Keys moved', '800,000', 'keys', 'bad'),
@@ -272,7 +272,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'A fifth node joins and the formula becomes hash(key) mod 5',
           'About 800,000 of 1,000,000 keys change owner',
         ],
-        'With modulo hashing, changing N from 4 to 5 moves roughly (N − 1) / N of the keys — here about four fifths — because nearly every remainder changes.',
+        'With modulo hashing, changing N from 4 to 5 moves roughly (N − 1) / N of the keys, here about four fifths, because nearly every remainder changes.',
         'With modulo hashing, adding one node moves almost every key.',
         {
           nodes: [
@@ -309,9 +309,9 @@ export const lessonsPartC: Record<string, Lesson> = {
         {
           nodes: [
             node('client', 'client', 'Clients', 20, 150, { status: 'healthy', sublabel: 'Keys hash to points' }),
-            node('cache-a', 'cache', 'Node A', 260, 30, { status: 'healthy', sublabel: 'On the ring' }),
+            node('cache-a', 'cache', 'Node A', 260, 10, { status: 'healthy', sublabel: 'On the ring' }),
             node('cache-b', 'cache', 'Node B', 260, 150, { status: 'healthy', sublabel: 'On the ring' }),
-            node('cache-c', 'cache', 'Node C', 260, 240, { status: 'healthy', sublabel: 'On the ring' }),
+            node('cache-c', 'cache', 'Node C', 260, 290, { status: 'healthy', sublabel: 'On the ring' }),
           ],
           edges: [
             edge('client', 'cache-a', 'Clockwise owner'),
@@ -326,7 +326,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's4',
         'Adding a node moves only its neighbours',
-        'Now add a fifth node to the ring. It takes its place at one point on the circle, and it only becomes the clockwise owner for the keys that sit between it and the previous node. Every other key keeps its old owner, because the first node clockwise from those keys has not changed. Only about 200,000 of the million keys move — roughly one fifth, the new node’s fair share — instead of 800,000. The cache stays warm, and the database never notices the change.',
+        'Now add a fifth node to the ring. It takes its place at one point on the circle, and it only becomes the clockwise owner for the keys that sit between it and the previous node. Every other key keeps its old owner, because the first node clockwise from those keys has not changed. Only about 200,000 of the million keys move, roughly one fifth, the new node’s fair share, instead of 800,000. The cache stays warm, and the database never notices the change.',
         [
           metric('Cache nodes', '5'),
           metric('Keys moved', '200,000', 'keys', 'good'),
@@ -335,7 +335,7 @@ export const lessonsPartC: Record<string, Lesson> = {
         ],
         [
           'A fifth node joins the ring at one point',
-          'Only about 200,000 keys move — the new node’s fair share',
+          'Only about 200,000 keys move: the new node’s fair share',
         ],
         'Adding a node to a ring of N nodes moves about 1 / (N + 1) of the keys on average, because the new node takes an equal slice of the circle.',
         'Adding a node moves only the keys that now sit behind it.',
@@ -358,7 +358,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's5',
         'Virtual nodes even out the load',
-        'A plain ring has one flaw: nodes land at random points, so one node can own a long arc of the ring and hold far more keys than the others. Virtual nodes fix this. Each physical node is given many points on the ring — say 100 virtual nodes each — and a key belongs to whichever virtual node comes first clockwise. With hundreds of points per node, the arcs even out, and each physical node ends up holding close to its fair share. Removing a node works the same way in reverse: its virtual points vanish, and its keys spread evenly across the rest.',
+        'A plain ring has one flaw: nodes land at random points, so one node can own a long arc of the ring and hold far more keys than the others. Virtual nodes fix this. Each physical node is given many points on the ring, say 100 virtual nodes each, and a key belongs to whichever virtual node comes first clockwise. With hundreds of points per node, the arcs even out, and each physical node ends up holding close to its fair share. Removing a node works the same way in reverse: its virtual points vanish, and its keys spread evenly across the rest.',
         [
           metric('Virtual nodes', '100', 'per node'),
           metric('Keys per node', '~100,000'),
@@ -369,14 +369,14 @@ export const lessonsPartC: Record<string, Lesson> = {
           'Each physical node gets 100 virtual points on the ring',
           'Keys spread evenly instead of landing in lumpy arcs',
         ],
-        'A virtual node is just a point on the ring labelled with its physical node’s name — node A might appear as A-1, A-2, all the way to A-100.',
+        'A virtual node is just a point on the ring labelled with its physical node’s name: node A might appear as A-1, A-2, all the way to A-100.',
         'Many small slices beat a few large ones when you want an even split.',
         {
           nodes: [
             node('client', 'client', 'Clients', 20, 150, { status: 'healthy', sublabel: '100 vnodes each' }),
-            node('cache-a', 'cache', 'Node A', 260, 30, { status: 'healthy', sublabel: '~100,000 keys' }),
+            node('cache-a', 'cache', 'Node A', 260, 10, { status: 'healthy', sublabel: '~100,000 keys' }),
             node('cache-b', 'cache', 'Node B', 260, 150, { status: 'healthy', sublabel: '~100,000 keys' }),
-            node('cache-c', 'cache', 'Node C', 260, 240, { status: 'healthy', sublabel: '~100,000 keys' }),
+            node('cache-c', 'cache', 'Node C', 260, 290, { status: 'healthy', sublabel: '~100,000 keys' }),
           ],
           edges: [
             edge('client', 'cache-a', 'Virtual points'),
@@ -390,7 +390,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Consistent hashing replaces hash(key) mod N with a ring: nodes and keys are placed on a circle of hash values, and each key belongs to the first node clockwise from it. Because the rule never mentions the node count, adding a node moves only the keys in its own slice — about one fifth of a million keys when a fifth node joins, instead of four fifths under modulo hashing. Virtual nodes, many ring points per physical node, keep the split even, and removing a node spreads its keys evenly across the rest. ' +
+      'Consistent hashing replaces hash(key) mod N with a ring: nodes and keys are placed on a circle of hash values, and each key belongs to the first node clockwise from it. Because the rule never mentions the node count, adding a node moves only the keys in its own slice: about one fifth of a million keys when a fifth node joins, instead of four fifths under modulo hashing. Virtual nodes, many ring points per physical node, keep the split even, and removing a node spreads its keys evenly across the rest. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['caching-patterns'],
   },
@@ -425,7 +425,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'Block storage serves fixed-size blocks to one server',
           'Object storage stores self-contained objects in a flat bucket',
         ],
-        'A bucket is just a named container for objects — like a top-level folder that holds millions of items without any nesting underneath.',
+        'A bucket is just a named container for objects, like a top-level folder that holds millions of items without any nesting underneath.',
         'Object storage trades folders for keys, and that trade is what lets it scale.',
         {
           nodes: [
@@ -445,7 +445,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's2',
         'An object is data plus metadata',
-        'An object has three parts: the bytes themselves, a unique key such as uploads/2026/photo.jpg, and metadata — the content type, the size, the upload time, and any custom labels you add. The key is the address: to fetch the object you ask for the bucket and the key, and the store returns the bytes. There is no directory to walk and no path to resolve, which is why finding one object among billions is still a single lookup.',
+        'An object has three parts: the bytes themselves, a unique key such as uploads/2026/photo.jpg, and metadata: the content type, the size, the upload time, and any custom labels you add. The key is the address: to fetch the object you ask for the bucket and the key, and the store returns the bytes. There is no directory to walk and no path to resolve, which is why finding one object among billions is still a single lookup.',
         [
           metric('Object key', 'uploads/2026/photo.jpg'),
           metric('Object size', '2.4', 'MB'),
@@ -455,7 +455,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'An object is bytes, a unique key, and metadata',
           'Fetching an object is one lookup by bucket and key',
         ],
-        'The slashes in a key look like folders, but they are only part of the name — the store keeps objects flat, and the slashes are a naming habit.',
+        'The slashes in a key look like folders, but they are only part of the name: the store keeps objects flat, and the slashes are a naming habit.',
         'An object’s key is its address, and metadata is the label on the box.',
         {
           nodes: [
@@ -475,7 +475,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's3',
         'Durability through copies',
-        'Object storage is built to survive failures that would destroy a single disk. Each object is copied to several disks, often in different buildings or availability zones, so losing one disk — or one whole building — does not lose the data. Some stores use erasure coding instead, splitting the object into pieces with enough redundancy to rebuild it from a subset. Either way, the promise is the same: your object should still be there years from now, even though disks fail all the time.',
+        'Object storage is built to survive failures that would destroy a single disk. Each object is copied to several disks, often in different buildings or availability zones, so losing one disk, or one whole building, does not lose the data. Some stores use erasure coding instead, splitting the object into pieces with enough redundancy to rebuild it from a subset. Either way, the promise is the same: your object should still be there years from now, even though disks fail all the time.',
         [
           metric('Copies per object', '3'),
           metric('Disk failure', 'Tolerated'),
@@ -485,7 +485,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'Each object is stored as several copies across disks and zones',
           'Erasure coding can replace copies with rebuildable pieces',
         ],
-        'Durability is about not losing data; availability is about being able to reach it right now — object storage is designed to be strong on both.',
+        'Durability is about not losing data; availability is about being able to reach it right now: object storage is designed to be strong on both.',
         'Your object survives because it never lives in only one place.',
         {
           nodes: [
@@ -507,7 +507,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's4',
         'What it is good for',
-        'Object storage fits anything you write once and read many times: user photos and videos, static website files, backups and archives, logs, and data lakes for analytics. It also fits large files well — uploads can be split into parts and sent in parallel, then joined on the server. A common pattern is to keep only the key in your database and let the object store hold the bytes, so the database stays small and fast while the heavy files live where they belong.',
+        'Object storage fits anything you write once and read many times: user photos and videos, static website files, backups and archives, logs, and data lakes for analytics. It also fits large files well: uploads can be split into parts and sent in parallel, then joined on the server. A common pattern is to keep only the key in your database and let the object store hold the bytes, so the database stays small and fast while the heavy files live where they belong.',
         [
           metric('Typical objects', 'Photos, video, backups'),
           metric('Multipart upload', 'Parts in parallel'),
@@ -524,7 +524,7 @@ export const lessonsPartC: Record<string, Lesson> = {
             node('user', 'user', 'User', 20, 150, { status: 'healthy', sublabel: 'Uploads a video' }),
             node('server', 'server', 'App Server', 260, 150, { status: 'healthy', sublabel: 'Saves the key' }),
             node('db', 'db', 'Database', 500, 30, { status: 'healthy', sublabel: 'Key only' }),
-            node('cdn', 'cdn', 'Object Store', 500, 240, { status: 'healthy', sublabel: 'Holds the bytes' }),
+            node('cdn', 'server', 'Object Store', 500, 240, { status: 'healthy', sublabel: 'Holds the bytes' }),
           ],
           edges: [
             edge('user', 'server', 'Upload'),
@@ -539,9 +539,9 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's5',
         'What it is not for',
-        'Object storage is not a database and not a filesystem. Reading one small piece of a file means fetching the whole object, or at least a range of it, so workloads that update tiny parts of a file many times a second — like a database writing rows — belong on block storage instead. Listing a bucket with millions of objects is also slow and paginated, and every request is a network call with latency a local disk does not have. Use object storage for blobs, and a database for data you query and update.',
+        'Object storage is not a database and not a filesystem. Reading one small piece of a file means fetching the whole object, or at least a range of it, so workloads that update tiny parts of a file many times a second, like a database writing rows, belong on block storage instead. Listing a bucket with millions of objects is also slow and paginated, and every request is a network call with latency a local disk does not have. Use object storage for blobs, and a database for data you query and update.',
         [
-          metric('Small updates', 'Slow — whole object'),
+          metric('Small updates', 'Slow: whole object'),
           metric('Listing', 'Paginated'),
           metric('Latency', 'Network call'),
         ],
@@ -567,7 +567,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Object storage keeps each item as a self-contained object — bytes, a unique key, and metadata — in a flat bucket, with no folders underneath. It differs from file storage, which keeps a folder tree, and block storage, which serves fixed-size blocks to one server. Copies across disks and zones make it durable enough for photos, videos, backups, and data lakes, and the database usually stores only the key. It is the wrong tool for tiny frequent updates, which belong in a database. ' +
+      'Object storage keeps each item as a self-contained object, bytes, a unique key, and metadata, in a flat bucket, with no folders underneath. It differs from file storage, which keeps a folder tree, and block storage, which serves fixed-size blocks to one server. Copies across disks and zones make it durable enough for photos, videos, backups, and data lakes, and the database usually stores only the key. It is the wrong tool for tiny frequent updates, which belong in a database. ' +
       ILLUSTRATIVE,
   },
   l19: {
@@ -620,7 +620,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's2',
         'The inverted index',
-        'An inverted index flips the problem around. Instead of listing documents and their words, it lists words and the documents that contain them: “wireless” points to documents 3, 17, and 42, and “headphones” points to 17, 42, and 90. Answering a query is then a lookup, not a scan — find the two word lists and intersect them, and documents 17 and 42 contain both words. The index is built once when documents are added, and every query after that is fast.',
+        'An inverted index flips the problem around. Instead of listing documents and their words, it lists words and the documents that contain them: “wireless” points to documents 3, 17, and 42, and “headphones” points to 17, 42, and 90. Answering a query is then a lookup, not a scan: find the two word lists and intersect them, and documents 17 and 42 contain both words. The index is built once when documents are added, and every query after that is fast.',
         [
           metric('“wireless”', 'Docs 3, 17, 42'),
           metric('“headphones”', 'Docs 17, 42, 90'),
@@ -631,7 +631,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'The index maps each word to the documents containing it',
           'A two-word query intersects two short lists',
         ],
-        'It is called inverted because a book’s index maps topics to pages, while this one maps words to documents — the reverse of the document itself.',
+        'It is called inverted because a book’s index maps topics to pages, while this one maps words to documents: the reverse of the document itself.',
         'An inverted index turns search into a lookup.',
         {
           nodes: [
@@ -682,7 +682,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's4',
         'Ranking the results',
-        'Finding matches is only half the job; ordering them is the other half. A document whose title contains the query words usually outranks one that mentions them once in passing, and a rare word counts for more than a common one — a match on “headphones” tells you more than a match on “new”. That idea is the heart of TF-IDF: term frequency, how often the word appears in the document, balanced against inverse document frequency, how rare the word is overall. Real systems add more signals on top, such as freshness and popularity.',
+        'Finding matches is only half the job; ordering them is the other half. A document whose title contains the query words usually outranks one that mentions them once in passing, and a rare word counts for more than a common one: a match on “headphones” tells you more than a match on “new”. That idea is the heart of TF-IDF: term frequency, how often the word appears in the document, balanced against inverse document frequency, how rare the word is overall. Real systems add more signals on top, such as freshness and popularity.',
         [
           metric('Title match', 'Scores higher'),
           metric('Rare word', 'Counts for more'),
@@ -694,7 +694,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'Rare words count for more than common ones',
         ],
         'TF-IDF stands for term frequency–inverse document frequency: frequent in this document, rare across all documents, means a strong signal.',
-        'Search is not just finding matches — it is ordering them so the best answer comes first.',
+        'Search is not just finding matches: it is ordering them so the best answer comes first.',
         {
           nodes: [
             node('server', 'server', 'Search Index', 20, 150, { status: 'healthy', sublabel: 'Scores matches' }),
@@ -715,7 +715,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's5',
         'Scaling search',
-        'A search index grows with the documents, so large systems split it. Sharding divides the index by document — one shard holds documents 1 to 500,000, another holds the rest — and a query is sent to every shard, with the results merged and re-ranked. Replicas of each shard spread the read load and survive a failure. New documents are indexed continuously, so there is a short delay between publishing and becoming searchable, and the index itself needs the same care as any database: monitoring, backups, and room to grow.',
+        'A search index grows with the documents, so large systems split it. Sharding divides the index by document, one shard holds documents 1 to 500,000, another holds the rest, and a query is sent to every shard, with the results merged and re-ranked. Replicas of each shard spread the read load and survive a failure. New documents are indexed continuously, so there is a short delay between publishing and becoming searchable, and the index itself needs the same care as any database: monitoring, backups, and room to grow.',
         [
           metric('Shards', '2'),
           metric('Replicas', '2', 'per shard'),
@@ -726,7 +726,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'The index is sharded by document across machines',
           'Each shard is replicated for load and for failure',
         ],
-        'A query must visit every shard, because the best match could live on any of them — so shard count affects every query, not just storage.',
+        'A query must visit every shard, because the best match could live on any of them, so shard count affects every query, not just storage.',
         'Search scales by splitting the index and asking every part.',
         {
           nodes: [
@@ -747,7 +747,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Search is slow when it scans, because every query reads every row and cannot rank what it finds. An inverted index fixes this by mapping each word to the documents that contain it, so a query becomes a lookup and an intersection of short lists. Words are tokenized, lowercased, and stemmed, stop words are dropped, and results are ranked — title matches and rare words score higher, in the spirit of TF-IDF, with freshness and popularity added on top. Large indexes shard by document and replicate each shard. ' +
+      'Search is slow when it scans, because every query reads every row and cannot rank what it finds. An inverted index fixes this by mapping each word to the documents that contain it, so a query becomes a lookup and an intersection of short lists. Words are tokenized, lowercased, and stemmed, stop words are dropped, and results are ranked: title matches and rare words score higher, in the spirit of TF-IDF, with freshness and popularity added on top. Large indexes shard by document and replicate each shard. ' +
       ILLUSTRATIVE,
   },
   l20: {
@@ -761,7 +761,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       'The verbs, status codes and resource shapes behind nearly every API.',
     objectives: [
       'Describe the parts of an HTTP request and response',
-      'Choose the right verb — GET, POST, PUT, PATCH, DELETE — for an action',
+      'Choose the right verb, GET, POST, PUT, PATCH, DELETE, for an action',
       'Read a status code and know which class of answer it is',
       'Explain the REST constraints: resources, statelessness, uniform interface',
       'Design a resource-shaped URL and a consistent error response',
@@ -770,7 +770,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's1',
         'A request and a response',
-        'HTTP is a conversation in two halves. A request carries a method, a URL, headers, and sometimes a body: GET /users/42 asks for one user, and the headers say what format the client accepts. A response carries a status code, headers, and a body: 200 OK with the user as JSON. The method says what to do, the URL says what to do it to, and the body carries the data. Everything else — caching, authentication, content type — travels in headers.',
+        'HTTP is a conversation in two halves. A request carries a method, a URL, headers, and sometimes a body: GET /users/42 asks for one user, and the headers say what format the client accepts. A response carries a status code, headers, and a body: 200 OK with the user as JSON. The method says what to do, the URL says what to do it to, and the body carries the data. Everything else, caching, authentication, content type, travels in headers.',
         [
           metric('Request', 'GET /users/42'),
           metric('Response', '200 OK'),
@@ -781,7 +781,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'A request carries a method, a URL, headers, and a body',
           'A response carries a status code, headers, and a body',
         ],
-        'HTTP is stateless: each request stands alone, so anything the server needs — like who the caller is — must arrive with the request, usually as a token header.',
+        'HTTP is stateless: each request stands alone, so anything the server needs, like who the caller is, must arrive with the request, usually as a token header.',
         'Method says what to do, URL says what to do it to, body carries the data.',
         {
           nodes: [
@@ -814,7 +814,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'GET, PUT, and DELETE are idempotent; POST is not by default',
         ],
         'An idempotency key is a client-supplied header that lets a server recognise a retried POST and return the original result instead of creating a duplicate.',
-        'Pick the verb by what the action does, not by habit — GET must never change data.',
+        'Pick the verb by what the action does, not by habit: GET must never change data.',
         {
           nodes: [
             node('client', 'client', 'Client', 20, 150, { status: 'healthy', sublabel: 'POST /orders' }),
@@ -844,7 +844,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'Status codes group into five families by first digit',
           '4xx blames the request; 5xx blames the server',
         ],
-        '401 means “I do not know who you are” and 403 means “I know who you are, and you may not do this” — two different problems with two different fixes.',
+        '401 means “I do not know who you are” and 403 means “I know who you are, and you may not do this”: two different problems with two different fixes.',
         'The first digit of a status code tells you who should fix the problem.',
         {
           nodes: [
@@ -864,7 +864,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's4',
         'REST: resources, not actions',
-        'REST is a style for shaping APIs around resources — nouns, not verbs. A user is a resource at /users/42, an order at /orders/101, and a user’s orders at /users/42/orders. The same URL answers different verbs: GET reads it, PUT replaces it, DELETE removes it. Servers stay stateless, so each request carries its own credentials and context. Responses are cacheable where marked, and the interface stays uniform, so a client that can read one resource can read them all the same way.',
+        'REST is a style for shaping APIs around resources: nouns, not verbs. A user is a resource at /users/42, an order at /orders/101, and a user’s orders at /users/42/orders. The same URL answers different verbs: GET reads it, PUT replaces it, DELETE removes it. Servers stay stateless, so each request carries its own credentials and context. Responses are cacheable where marked, and the interface stays uniform, so a client that can read one resource can read them all the same way.',
         [
           metric('Resource', '/users/42'),
           metric('Nested', '/users/42/orders'),
@@ -875,13 +875,13 @@ export const lessonsPartC: Record<string, Lesson> = {
           'URLs name resources as nouns, with verbs in the method',
           'The same URL answers GET, PUT, and DELETE differently',
         ],
-        'REST stands for Representational State Transfer: the server transfers a representation of a resource — usually JSON — and the client holds the state.',
+        'REST stands for Representational State Transfer: the server transfers a representation of a resource, usually JSON, and the client holds the state.',
         'Name things with nouns in the URL and verbs in the method.',
         {
           nodes: [
             node('client', 'client', 'Client', 20, 150, { status: 'healthy', sublabel: 'GET /users/42/orders' }),
             node('gateway', 'gateway', 'API Gateway', 260, 150, { status: 'healthy', sublabel: 'Routes by resource' }),
-            node('server', 'server', 'Orders Service', 500, 150, { status: 'healthy', sublabel: 'Returns the list' }),
+            node('server', 'service', 'Orders Service', 500, 150, { status: 'healthy', sublabel: 'Returns the list' }),
           ],
           edges: [
             edge('client', 'gateway', 'GET /users/42/orders'),
@@ -895,7 +895,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's5',
         'Designing an API that lasts',
-        'Good APIs are predictable. Use plural nouns, keep URLs lowercase, and version them — /v1/users — so a breaking change does not break every client at once. Paginate lists with limit and offset or a cursor, so no response grows without bound. Return errors in a consistent shape, with a code, a human-readable message, and the field at fault. And remember that URLs are a contract: renaming a resource breaks clients, so choose names slowly and change them rarely.',
+        'Good APIs are predictable. Use plural nouns, keep URLs lowercase, and version them, /v1/users, so a breaking change does not break every client at once. Paginate lists with limit and offset or a cursor, so no response grows without bound. Return errors in a consistent shape, with a code, a human-readable message, and the field at fault. And remember that URLs are a contract: renaming a resource breaks clients, so choose names slowly and change them rarely.',
         [
           metric('Version', '/v1/users'),
           metric('Page size', '20', 'items'),
@@ -906,7 +906,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'URLs use plural nouns, lowercase, and a version prefix',
           'Lists are paginated and errors share one shape',
         ],
-        'A cursor — an opaque token pointing at where the last page ended — paginates more reliably than an offset when rows are added while a client pages through.',
+        'A cursor, an opaque token pointing at where the last page ended, paginates more reliably than an offset when rows are added while a client pages through.',
         'An API is a promise: predictable names, paginated lists, and one error shape.',
         {
           nodes: [
@@ -925,7 +925,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'HTTP is a request and a response: the method says what to do, the URL says what to do it to, headers carry the context, and the body carries the data. GET reads, POST creates, PUT replaces, PATCH updates part, and DELETE removes — and GET, PUT, and DELETE are idempotent, so they are safe to retry. Status codes group by first digit: 2xx success, 3xx redirect, 4xx client error, 5xx server error. REST shapes APIs around resources named as nouns, keeps servers stateless, and rewards predictable, versioned, paginated design. ' +
+      'HTTP is a request and a response: the method says what to do, the URL says what to do it to, headers carry the context, and the body carries the data. GET reads, POST creates, PUT replaces, PATCH updates part, and DELETE removes, and GET, PUT, and DELETE are idempotent, so they are safe to retry. Status codes group by first digit: 2xx success, 3xx redirect, 4xx client error, 5xx server error. REST shapes APIs around resources named as nouns, keeps servers stateless, and rewards predictable, versioned, paginated design. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['networking-fundamentals'],
   },
@@ -949,10 +949,10 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's1',
         'Polling: asking again and again',
-        'A chat app needs new messages the moment they arrive, but plain HTTP only answers when asked. So the client polls: it asks the server every two seconds whether anything is new. Most answers are “nothing yet”, so the server handles thousands of empty requests, each paying for a fresh connection, headers, and a database check. The delay is also built in — a message that arrives just after a poll waits almost two seconds before the next poll finds it. Polling works, but it is busy, wasteful, and always a little late.',
+        'A chat app needs new messages the moment they arrive, but plain HTTP only answers when asked. So the client polls: it asks the server every two seconds whether anything is new. Most answers are “nothing yet”, so the server handles thousands of empty requests, each paying for a fresh connection, headers, and a database check. The delay is also built in: a message that arrives just after a poll waits almost two seconds before the next poll finds it. Polling works, but it is busy, wasteful, and always a little late.',
         [
           metric('Poll interval', '2', 's'),
-          metric('Empty replies', '29', 'of 30'),
+          metric('Empty replies', '29 of 30'),
           metric('Delay', 'Up to 2', 's', 'warn'),
           metric('Requests', '30', 'per minute'),
         ],
@@ -960,7 +960,7 @@ export const lessonsPartC: Record<string, Lesson> = {
           'The client polls the server every 2 seconds',
           'Most replies are empty and a message can wait up to 2 seconds',
         ],
-        'Polling is still the right choice when updates are rare and a few seconds of delay do not matter — it needs no special server support at all.',
+        'Polling is still the right choice when updates are rare and a few seconds of delay do not matter: it needs no special server support at all.',
         'Polling finds news by asking repeatedly, and most answers are “nothing yet”.',
         {
           nodes: [
@@ -984,7 +984,7 @@ export const lessonsPartC: Record<string, Lesson> = {
         [
           metric('Handshake', '101 Switching Protocols'),
           metric('Header', 'Upgrade: websocket'),
-          metric('Connections', '1', 'persistent'),
+          metric('Connections', '1'),
           metric('Setup cost', 'Once'),
         ],
         [
@@ -1011,7 +1011,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's3',
         'Full-duplex messages, both directions',
-        'Once open, a WebSocket is full-duplex: either side can send a message whenever it has one, without waiting for a request. The client sends a chat message, and the server pushes a reply to everyone in the room the instant it arrives — no polling, no waiting for the next two-second tick. Messages are small frames with a tiny header, so the cost per message is far lower than a full HTTP request. The connection stays open, idle but ready, until either side closes it.',
+        'Once open, a WebSocket is full-duplex: either side can send a message whenever it has one, without waiting for a request. The client sends a chat message, and the server pushes a reply to everyone in the room the instant it arrives: no polling, no waiting for the next two-second tick. Messages are small frames with a tiny header, so the cost per message is far lower than a full HTTP request. The connection stays open, idle but ready, until either side closes it.',
         [
           metric('Delivery delay', '~5', 'ms', 'good'),
           metric('Direction', 'Both ways'),
@@ -1044,7 +1044,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's4',
         'When a WebSocket is the wrong tool',
-        'WebSockets are not always the answer. If updates flow in one direction only — a server announcing prices, scores, or progress — server-sent events are simpler: a plain HTTP stream the browser reads, with automatic reconnection built in. If updates are rare, plain polling or a single request is simpler still and scales more easily. Long polling sits between them: the server holds the request open until news arrives, then the client immediately asks again. Choose by the shape of the traffic, not by what sounds most modern.',
+        'WebSockets are not always the answer. If updates flow in one direction only, a server announcing prices, scores, or progress, server-sent events are simpler: a plain HTTP stream the browser reads, with automatic reconnection built in. If updates are rare, plain polling or a single request is simpler still and scales more easily. Long polling sits between them: the server holds the request open until news arrives, then the client immediately asks again. Choose by the shape of the traffic, not by what sounds most modern.',
         [
           metric('One-way updates', 'Use server-sent events'),
           metric('Rare updates', 'Use polling'),
@@ -1075,7 +1075,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       step(
         's5',
         'Scaling real-time: reconnects and rooms',
-        'Real-time systems have two scaling problems. First, a connection is stateful: a server holds its clients’ open sockets, so a load balancer must send a reconnecting client back to the same server, or the servers must share messages through a publish-subscribe channel so any server can reach any client. Second, connections drop — phones lose signal, laptops sleep — so clients reconnect with backoff, resuming from the last message they saw, and servers send heartbeats to notice dead connections and free them. Presence, the “who is online” list, is just another piece of shared state to keep.',
+        'Real-time systems have two scaling problems. First, a connection is stateful: a server holds its clients’ open sockets, so a load balancer must send a reconnecting client back to the same server, or the servers must share messages through a publish-subscribe channel so any server can reach any client. Second, connections drop, phones lose signal, laptops sleep, so clients reconnect with backoff, resuming from the last message they saw, and servers send heartbeats to notice dead connections and free them. Presence, the “who is online” list, is just another piece of shared state to keep.',
         [
           metric('Reconnect', 'Backoff, then resume'),
           metric('Dead connections', 'Found by heartbeat'),
@@ -1107,7 +1107,7 @@ export const lessonsPartC: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Polling finds live updates by asking again and again, and most answers are empty while a new message can wait a whole poll interval. A WebSocket upgrades one HTTP connection — the client asks with the Upgrade header and the server answers 101 — into a persistent, full-duplex channel where either side can send a small framed message at any time. That fits two-way live traffic such as chat; one-way updates fit server-sent events better, and rare updates fit plain polling. At scale, sticky routing or a pub-sub channel connects clients to the right server, with backoff reconnects and heartbeats. ' +
+      'Polling finds live updates by asking again and again, and most answers are empty while a new message can wait a whole poll interval. A WebSocket upgrades one HTTP connection, the client asks with the Upgrade header and the server answers 101, into a persistent, full-duplex channel where either side can send a small framed message at any time. That fits two-way live traffic such as chat; one-way updates fit server-sent events better, and rare updates fit plain polling. At scale, sticky routing or a pub-sub channel connects clients to the right server, with backoff reconnects and heartbeats. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['networking-fundamentals'],
   },

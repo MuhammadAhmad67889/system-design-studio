@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /*
  * SimulationPlayer owns playback for one lesson's simulation.
@@ -13,15 +13,22 @@
  * uses the browser's native requestFullscreen; Escape exits it.
  */
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import type { Lesson } from '@/lib/types';
-import { useSimulationStore } from '@/store/simulation-store';
-import { DiagramCanvas } from '@/components/simulation/DiagramCanvas';
-import { MetricStrip } from '@/components/simulation/MetricStrip';
-import { PlaybackControls } from '@/components/simulation/PlaybackControls';
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import type { Lesson } from "@/lib/types";
+import { useSimulationStore } from "@/store/simulation-store";
+import { DiagramCanvas } from "@/components/simulation/DiagramCanvas";
+import { MetricStrip } from "@/components/simulation/MetricStrip";
+import { PlaybackControls } from "@/components/simulation/PlaybackControls";
+import { Button } from "@/components/ui/Button";
 
 const STEP_DURATION_MS = 2600;
-const SPEEDS = [0.5, 1, 2];
+export const PLAYBACK_SPEEDS = [0.5, 1, 2, 3];
 
 /**
  * Reads the system reduced-motion setting and stays in sync with it.
@@ -32,11 +39,11 @@ const SPEEDS = [0.5, 1, 2];
 function usePrefersReducedMotion(): boolean {
   return useSyncExternalStore(
     (onChange) => {
-      const query = window.matchMedia('(prefers-reduced-motion: reduce)');
-      query.addEventListener('change', onChange);
-      return () => query.removeEventListener('change', onChange);
+      const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+      query.addEventListener("change", onChange);
+      return () => query.removeEventListener("change", onChange);
     },
-    () => window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
     () => false,
   );
 }
@@ -61,6 +68,10 @@ export function SimulationPlayer({ lesson }: { lesson: Lesson }) {
   const [motionReducedByChoice, setMotionReducedByChoice] = useState(false);
   const prefersReducedMotion = usePrefersReducedMotion();
   const reduceMotion = motionReducedByChoice || prefersReducedMotion;
+  // The diagram starts in the isometric view; the learner can switch
+  // to the flat 2D view from the toggle next to the speed select.
+  const [view, setView] = useState<"2d" | "iso">("iso");
+  const [isFullscreen, setIsFullscreen] = useState(false);
 
   // Start from the lesson's own step count whenever the lesson changes.
   useEffect(() => {
@@ -83,7 +94,25 @@ export function SimulationPlayer({ lesson }: { lesson: Lesson }) {
   }, [playing, reduceMotion, isLastStep, step, speed, nextStep]);
 
   const handleFullscreen = useCallback(() => {
-    panelRef.current?.requestFullscreen?.();
+    if (document.fullscreenElement) {
+      void document.exitFullscreen();
+      return;
+    }
+    // A denied request keeps the player in normal mode: only the
+    // fullscreenchange listener below flips isFullscreen, so a
+    // rejection here just leaves the state alone.
+    panelRef.current?.requestFullscreen?.().catch(() => {});
+  }, []);
+
+  // Track the real fullscreen state, including when the learner
+  // leaves with Escape — the browser exits natively, no handler here.
+  useEffect(() => {
+    const updateFullscreen = () => {
+      setIsFullscreen(document.fullscreenElement !== null);
+    };
+    document.addEventListener("fullscreenchange", updateFullscreen);
+    return () =>
+      document.removeEventListener("fullscreenchange", updateFullscreen);
   }, []);
 
   const handleReduceMotion = useCallback(() => {
@@ -94,33 +123,30 @@ export function SimulationPlayer({ lesson }: { lesson: Lesson }) {
     });
   }, [pause]);
 
-  if (lesson.steps.length === 0) {
-    return (
-      <div className="rounded-xl border border-line bg-surface p-6">
-        <p className="text-sm text-muted">
-          The simulation for “{lesson.title}” is coming soon.
-        </p>
-      </div>
-    );
-  }
-
   const currentStep = lesson.steps[Math.min(step, lesson.steps.length - 1)];
   const paused = !playing || reduceMotion;
 
   return (
     <div
       ref={panelRef}
-      className={`rounded-xl border border-line bg-surface p-4 shadow-offset sm:p-6 ${paused ? 'sim-paused' : ''}`}
+      className={`rounded-xl border border-line bg-surface p-4 sm:p-6 ${paused ? "sim-paused" : ""}`}
     >
       <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <h2 className="font-display text-lg font-bold text-ink">{currentStep.title}</h2>
+        <h2 className="font-display text-lg font-bold text-ink">
+          {currentStep.title}
+        </h2>
         <p className="font-mono text-sm text-muted" aria-live="polite">
           Step {step + 1} of {stepCount}
         </p>
       </div>
 
       <div className="mt-4">
-        <DiagramCanvas diagram={currentStep.diagram} playing={playing && !reduceMotion} />
+        <DiagramCanvas
+          diagram={currentStep.diagram}
+          playing={playing && !reduceMotion}
+          view={view}
+          speed={speed}
+        />
       </div>
 
       <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
@@ -134,49 +160,88 @@ export function SimulationPlayer({ lesson }: { lesson: Lesson }) {
           onPrev={prevStep}
           onNext={nextStep}
           onFullscreen={handleFullscreen}
+          isFullscreen={isFullscreen}
         />
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm text-muted" htmlFor="sim-speed">
+          <div
+            className="flex items-center gap-1"
+            role="group"
+            aria-label="Diagram view"
+          >
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setView("2d")}
+              aria-pressed={view === "2d"}
+              aria-label="2D view"
+              className={`border-line ${view === "2d" ? "bg-leaf" : "bg-surface"}`}
+            >
+              2D
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={() => setView("iso")}
+              aria-pressed={view === "iso"}
+              aria-label="Isometric view"
+              className={`border-line ${view === "iso" ? "bg-leaf" : "bg-surface"}`}
+            >
+              Iso
+            </Button>
+          </div>
+          <label
+            className="flex items-center gap-2 text-sm text-muted"
+            htmlFor="sim-speed"
+          >
             Speed
             <select
               id="sim-speed"
               value={speed}
               onChange={(event) => setSpeed(Number(event.target.value))}
-              className="rounded-lg border border-line bg-surface px-2 py-1 font-mono text-sm text-ink"
+              className="rounded-lg border border-line-strong bg-surface px-2 py-1 font-mono text-sm text-ink"
             >
-              {SPEEDS.map((option) => (
+              {PLAYBACK_SPEEDS.map((option) => (
                 <option key={option} value={option}>
                   {option}x
                 </option>
               ))}
             </select>
           </label>
-          <button
-            type="button"
+          <p className="text-sm text-muted" aria-live="polite">
+            {(STEP_DURATION_MS / speed / 1000).toFixed(1)}s per step at{" "}
+            {speed}x
+          </p>
+          <Button
+            variant="secondary"
+            size="sm"
             onClick={handleReduceMotion}
             aria-pressed={reduceMotion}
-            className={`rounded-lg border px-3 py-1.5 text-sm font-bold ${
-              reduceMotion ? 'border-line bg-leaf text-ink' : 'border-line bg-surface text-ink'
-            }`}
+            className={`border-line ${reduceMotion ? "bg-leaf" : "bg-surface"}`}
           >
             Reduce motion
-          </button>
+          </Button>
         </div>
       </div>
 
-      <div className="mt-4 flex flex-wrap gap-2" role="group" aria-label="Steps">
-        {lesson.steps.map((stepItem, index) => (
-          <button
-            key={stepItem.id}
-            type="button"
-            onClick={() => goToStep(index)}
-            aria-label={`Go to step ${index + 1}: ${stepItem.title}`}
-            aria-current={index === step ? 'step' : undefined}
-            className={`h-3 w-8 rounded-full border border-line ${
-              index === step ? 'bg-amber' : index < step ? 'bg-leaf' : 'bg-raised'
-            }`}
-          />
-        ))}
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        <label
+          className="text-sm text-muted"
+          htmlFor="sim-step-scrubber"
+        >
+          Go to step
+        </label>
+        <input
+          id="sim-step-scrubber"
+          type="range"
+          min={0}
+          max={stepCount - 1}
+          step={1}
+          value={step}
+          onChange={(event) => goToStep(Number(event.target.value))}
+          aria-label="Go to step"
+          aria-valuetext={currentStep.title}
+          className="min-w-40 flex-1 accent-amber"
+        />
       </div>
 
       <div className="mt-4">
@@ -184,10 +249,14 @@ export function SimulationPlayer({ lesson }: { lesson: Lesson }) {
       </div>
 
       <div className="mt-6 space-y-4">
-        <p className="text-base leading-relaxed text-ink">{currentStep.explanation}</p>
+        <p className="text-base leading-relaxed text-ink">
+          {currentStep.explanation}
+        </p>
         {currentStep.changed.length > 0 ? (
           <section aria-label="What changed">
-            <h3 className="font-display text-sm font-bold text-ink">What changed</h3>
+            <h3 className="font-display text-sm font-bold text-ink">
+              What changed
+            </h3>
             <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-ink">
               {currentStep.changed.map((item) => (
                 <li key={item}>{item}</li>
@@ -197,8 +266,12 @@ export function SimulationPlayer({ lesson }: { lesson: Lesson }) {
         ) : null}
         {currentStep.goodToKnow ? (
           <section aria-label="Good to know">
-            <h3 className="font-display text-sm font-bold text-ink">Good to know</h3>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{currentStep.goodToKnow}</p>
+            <h3 className="font-display text-sm font-bold text-ink">
+              Good to know
+            </h3>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {currentStep.goodToKnow}
+            </p>
           </section>
         ) : null}
         <p className="rounded-lg border border-line bg-leaf p-3 text-sm font-bold text-ink">

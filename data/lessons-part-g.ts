@@ -37,7 +37,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       {
         name: 'Short-code space (base62)',
         expression: '62^7 ≈ 3.5 trillion',
-        note: 'With 62 characters — digits, lowercase, and uppercase letters — a 7-character code gives 62^7, or about 3.5 trillion possible values, far more than 5 million new URLs a day.',
+        note: 'With 62 characters, digits, lowercase, and uppercase letters, a 7-character code gives 62^7, or about 3.5 trillion possible values, far more than 5 million new URLs a day.',
       },
       {
         name: 'Storage over five years',
@@ -59,7 +59,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Functional needs listed: shorten, redirect, alias, stats, expiry',
           'Non-functional needs listed: fast, available, unique codes',
         ],
-        'A short link that sometimes redirects to the wrong page is worse than a slow one — uniqueness is a correctness requirement, not a nice-to-have.',
+        'A short link that sometimes redirects to the wrong page is worse than a slow one: uniqueness is a correctness requirement, not a nice-to-have.',
         'Design for the redirect path first, because reads outnumber writes a hundred to one.',
         {
           nodes: [
@@ -86,7 +86,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Read rate estimated at about 5,800 redirects a second on average',
           'Storage sized at about 4.5 TB over five years',
         ],
-        'Estimates are for sizing, not for precision — being within a factor of two is enough to choose the right shape of system.',
+        'Estimates are for sizing, not for precision: being within a factor of two is enough to choose the right shape of system.',
         'Do the napkin math first; it tells you which parts of the system will hurt.',
         {
           nodes: [
@@ -106,7 +106,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's3',
         'Generating short codes',
-        'A short code has to be short, unique, and safe to put in a URL. Base62 — digits plus lowercase and uppercase letters — gives 62 characters, so a 7-character code has 62 to the power of 7, about 3.5 trillion possible values. Two ways to pick one: hash the long URL and take the first characters, or take a number from a global counter and encode it in base62. A counter never collides, but it needs one shared source of numbers. A hash needs no shared state, yet it can collide, so the design checks the database and retries with a different salt.',
+        'A short code has to be short, unique, and safe to put in a URL. Base62, digits plus lowercase and uppercase letters, gives 62 characters, so a 7-character code has 62 to the power of 7, about 3.5 trillion possible values. Two ways to pick one: hash the long URL and take the first characters, or take a number from a global counter and encode it in base62. A counter never collides, but it needs one shared source of numbers. A hash needs no shared state, yet it can collide, so the design checks the database and retries with a different salt.',
         [
           metric('Code space', '3.5T', 'codes'),
           metric('Code length', '7', 'chars'),
@@ -140,7 +140,7 @@ export const lessonsPartG: Record<string, Lesson> = {
         'Data model and API',
         'The data model is one row per short link: short code, original URL, owner id, creation time, expiry time, and a click count. The short code is the primary key, so a redirect is a single key lookup, never a scan. The API is small: POST /shorten takes a long URL and an optional custom alias and returns the short link, returning the existing code if the URL was already shortened. GET /{code} redirects with a 302, DELETE /urls/{code} retires a link, and GET /stats/{code} returns click statistics for the owner. Click events are written to a separate store, because counting in the link row would turn every redirect into a write on a hot row.',
         [
-          metric('Lookup', '1', 'key fetch'),
+          metric('Lookup', '1 key fetch'),
           metric('Redirect', '302'),
           metric('Click writes', 'Async'),
         ],
@@ -205,7 +205,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's6',
         'Bottlenecks and trade-offs',
-        'Three things can break this design. First, the redirect read path: 500 million reads a day must be served mostly from cache, or the database becomes the bottleneck. Second, the counter service: every new URL needs a unique number, so it must be fast and highly available, or creation stalls. Third, cache invalidation: a deleted or expired link can linger in the cache, so expiry and deletion need explicit invalidation. The honest trade-offs are a 301 versus a 302 — browsers cache a 301, but a cached redirect is hard to revoke — and queued click counting, which keeps redirects fast while statistics lag a few seconds behind.',
+        'Three things can break this design. First, the redirect read path: 500 million reads a day must be served mostly from cache, or the database becomes the bottleneck. Second, the counter service: every new URL needs a unique number, so it must be fast and highly available, or creation stalls. Third, cache invalidation: a deleted or expired link can linger in the cache, so expiry and deletion need explicit invalidation. The honest trade-offs are a 301 versus a 302, browsers cache a 301, but a cached redirect is hard to revoke, and queued click counting, which keeps redirects fast while statistics lag a few seconds behind.',
         [
           metric('Bottleneck 1', 'Cache'),
           metric('Bottleneck 2', 'Counter'),
@@ -283,7 +283,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Functional needs listed: fan-out, multi-channel delivery, delivery records',
           'Non-functional needs listed: timely, once, preference-aware, isolated',
         ],
-        'Notifications are a side effect of the product, never the product itself — a notification outage must never block the action that caused it.',
+        'Notifications are a side effect of the product, never the product itself: a notification outage must never block the action that caused it.',
         'One event, many deliveries, each exactly once, on the channel the user chose.',
         {
           nodes: [
@@ -313,7 +313,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Delivery rate estimated at about 1,160 a second on average',
           'Fan-out identified as the sharp edge: one event, a million deliveries',
         ],
-        'Averages hide the problem here — fan-out bursts matter more than the daily average, so design for the burst, not the mean.',
+        'Averages hide the problem here: fan-out bursts matter more than the daily average, so design for the burst, not the mean.',
         'Size for the peak and the fan-out, not just the daily total.',
         {
           nodes: [
@@ -333,7 +333,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's3',
         'Data model and API',
-        'Three tables carry the design. A notifications table stores one row per delivery: recipient, channel, content reference, status, and timestamps. A preferences table records what each user wants — which events, which channels, and quiet hours. A templates table holds the message text per event type and language, so content is never built by hand in code. The API is small: POST /notifications accepts an event and its recipients, and GET /notifications/{userId} lists what a user received. Delivery status is updated as each provider reports back, so the record always shows where a notification stands.',
+        'Three tables carry the design. A notifications table stores one row per delivery: recipient, channel, content reference, status, and timestamps. A preferences table records what each user wants, which events, which channels, and quiet hours. A templates table holds the message text per event type and language, so content is never built by hand in code. The API is small: POST /notifications accepts an event and its recipients, and GET /notifications/{userId} lists what a user received. Delivery status is updated as each provider reports back, so the record always shows where a notification stands.',
         [
           metric('Tables', '3'),
           metric('API calls', '2'),
@@ -343,11 +343,11 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Three tables defined: deliveries, preferences, templates',
           'Two endpoints defined: send and list',
         ],
-        'Preferences are read on the delivery path, so they must be fast to fetch — a slow preference lookup delays every notification.',
+        'Preferences are read on the delivery path, so they must be fast to fetch: a slow preference lookup delays every notification.',
         'Store the delivery, the preference, and the template separately.',
         {
           nodes: [
-            node('client', 'client', 'API', 20, 150, { status: 'healthy' }),
+            node('client', 'server', 'API', 20, 150, { status: 'healthy' }),
             node('notifs', 'db', 'Notifications', 220, 60, { status: 'healthy', sublabel: 'One row per delivery' }),
             node('prefs', 'db', 'Preferences', 220, 240, { status: 'healthy', sublabel: 'Per user' }),
             node('templates', 'service', 'Templates', 420, 150, { status: 'healthy', sublabel: 'Renders text' }),
@@ -365,7 +365,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's4',
         'Queue and workers',
-        'The write path ends at a queue. The API validates the request, expands the recipient list, and writes one job per delivery into a message queue — then replies immediately, so the caller never waits for a million sends. Worker services pull jobs from the queue, one pool per channel: push, email, and SMS. Each worker checks preferences, renders the template, and calls its provider. Because workers scale independently, a surge in email never starves push delivery, and a slow provider only backs up its own queue.',
+        'The write path ends at a queue. The API validates the request, expands the recipient list, and writes one job per delivery into a message queue, then replies immediately, so the caller never waits for a million sends. Worker services pull jobs from the queue, one pool per channel: push, email, and SMS. Each worker checks preferences, renders the template, and calls its provider. Because workers scale independently, a surge in email never starves push delivery, and a slow provider only backs up its own queue.',
         [
           metric('Worker pools', '3'),
           metric('Queue depth', 'Grows at peak', undefined, 'warn'),
@@ -375,7 +375,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Write path ends at a queue; the API replies immediately',
           'One worker pool per channel, scaling independently',
         ],
-        'Expanding a million recipients into a million queue jobs is itself work — fan-out is usually chunked, a few thousand recipients at a time, so one giant event cannot block the queue.',
+        'Expanding a million recipients into a million queue jobs is itself work: fan-out is usually chunked, a few thousand recipients at a time, so one giant event cannot block the queue.',
         'Enqueue fast, deliver in parallel, and keep channels independent.',
         {
           nodes: [
@@ -399,7 +399,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's5',
         'Delivery guarantees',
-        'Providers fail, networks drop, and queues redeliver — so exactly-once delivery is a promise no one can keep literally. The honest design is at-least-once delivery plus deduplication: every notification carries an idempotency key, and the worker checks a store of recently delivered keys before sending. Retries use exponential backoff so a struggling provider is not hammered, and a circuit breaker stops calling a provider that is clearly down. Ordering is kept per user, not globally: a user’s notifications travel through one partitioned queue, so they arrive in the order they were created.',
+        'Providers fail, networks drop, and queues redeliver, so exactly-once delivery is a promise no one can keep literally. The honest design is at-least-once delivery plus deduplication: every notification carries an idempotency key, and the worker checks a store of recently delivered keys before sending. Retries use exponential backoff so a struggling provider is not hammered, and a circuit breaker stops calling a provider that is clearly down. Ordering is kept per user, not globally: a user’s notifications travel through one partitioned queue, so they arrive in the order they were created.',
         [
           metric('Delivery', 'At-least-once'),
           metric('Duplicates', 'Deduped', undefined, 'good'),
@@ -430,7 +430,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's6',
         'Bottlenecks and trade-offs',
-        'The bottlenecks are bursts and bad neighbours. A celebrity post creates a million jobs in seconds, so fan-out must be chunked and rate-limited, or the queue drowns the workers. Providers throttle too: a push provider that accepts only so many sends a second forces the system to smooth its own output. And there is a human bottleneck — notification fatigue. Batching quiet updates into a digest, respecting quiet hours, and honouring opt-outs keeps the system trusted. Failed deliveries that exhaust their retries land in a dead-letter queue for inspection, never silently dropped.',
+        'The bottlenecks are bursts and bad neighbours. A celebrity post creates a million jobs in seconds, so fan-out must be chunked and rate-limited, or the queue drowns the workers. Providers throttle too: a push provider that accepts only so many sends a second forces the system to smooth its own output. And there is a human bottleneck: notification fatigue. Batching quiet updates into a digest, respecting quiet hours, and honouring opt-outs keeps the system trusted. Failed deliveries that exhaust their retries land in a dead-letter queue for inspection, never silently dropped.',
         [
           metric('Fan-out burst', '1M', 'jobs'),
           metric('Provider limit', 'Throttled', undefined, 'warn'),
@@ -447,12 +447,12 @@ export const lessonsPartG: Record<string, Lesson> = {
             node('queue', 'queue', 'Queue', 20, 150, { status: 'busy', sublabel: 'Burst of jobs' }),
             node('workers', 'service', 'Workers', 220, 150, { status: 'healthy' }),
             node('provider', 'service', 'Provider', 420, 150, { status: 'degraded', sublabel: 'Throttled' }),
-            node('dlq', 'queue', 'Dead-Letter Q', 220, 240, { status: 'idle', sublabel: 'Failed sends' }),
+            node('dlq', 'queue', 'Dead-Letter Q', 220, 260, { status: 'idle', sublabel: 'Failed sends' }),
           ],
           edges: [
             edge('queue', 'workers', 'Burst of jobs'),
             edge('workers', 'provider', 'Throttled sends'),
-            edge('workers', 'dlq', 'Exhausted retries', 'async'),
+            edge('workers', 'dlq', 'Retries done', 'async'),
           ],
           activeNodeIds: ['queue', 'provider', 'dlq'],
           activeEdgeIds: ['queue->workers', 'workers->provider', 'workers->dlq'],
@@ -492,7 +492,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's1',
         'Pin down the requirements',
-        'A chat app has to feel instant: a message sent from one phone should appear on another in well under a second. It must support one-to-one and group chats, show who is online, keep a full history, and deliver messages to people who are offline when they return. Read receipts and typing indicators are expected, not extras. The hard requirements are ordering — messages in a conversation must appear in the order they were sent — and never losing a message, even when a phone drops off the network mid-send.',
+        'A chat app has to feel instant: a message sent from one phone should appear on another in well under a second. It must support one-to-one and group chats, show who is online, keep a full history, and deliver messages to people who are offline when they return. Read receipts and typing indicators are expected, not extras. The hard requirements are ordering, messages in a conversation must appear in the order they were sent, and never losing a message, even when a phone drops off the network mid-send.',
         [
           metric('Delivery target', '< 1', 's', 'good'),
           metric('Chats', '1:1 + groups'),
@@ -502,7 +502,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Functional needs listed: instant messages, groups, presence, history, offline delivery',
           'Hard needs listed: ordering and never losing a message',
         ],
-        'Chat is the one product where users feel latency in their bones — a two-second delay reads as the other person ignoring them.',
+        'Chat is the one product where users feel latency in their bones: a two-second delay reads as the other person ignoring them.',
         'Instant, ordered, and lossless: those three words shape the whole design.',
         {
           nodes: [
@@ -533,7 +533,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Concurrency sized at around a million open connections at once',
         ],
         'A million open connections is a different problem from a million requests: connections are held, not answered and forgotten, so memory per connection is the budget that matters.',
-        'Count the connections, not just the requests — chat is a stateful problem.',
+        'Count the connections, not just the requests: chat is a stateful problem.',
         {
           nodes: [
             node('user', 'user', 'Users', 20, 150, { status: 'healthy', sublabel: '5M daily' }),
@@ -552,7 +552,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's3',
         'Data model and API',
-        'Messages live in a table partitioned by conversation, so one conversation’s history sits together and can be read in order. Each row carries a conversation id, a sequence number, the sender, the text, and a timestamp. The sequence number is the ordering truth: clients sort by it, not by timestamps, which can disagree across phones. The API has two faces: REST for history — GET /conversations/{id}/messages pages through the past — and a persistent WebSocket for live traffic, where send frames travel over the open connection and the server answers with the stored sequence number.',
+        'Messages live in a table partitioned by conversation, so one conversation’s history sits together and can be read in order. Each row carries a conversation id, a sequence number, the sender, the text, and a timestamp. The sequence number is the ordering truth: clients sort by it, not by timestamps, which can disagree across phones. The API has two faces: REST for history, GET /conversations/{id}/messages pages through the past, and a persistent WebSocket for live traffic, where send frames travel over the open connection and the server answers with the stored sequence number.',
         [
           metric('History / day', '25', 'GB'),
           metric('History / year', '9', 'TB'),
@@ -617,7 +617,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's5',
         'History, ordering, and offline delivery',
-        'A message is stored before it is delivered — store-then-forward. If the recipient is offline, the message waits in their inbox queue and is pushed when they reconnect, then the client pages back through history by sequence number. Because every message in a conversation has a sequence number from one writer, ordering survives retries and reconnects: a duplicate arrives with the same number and is ignored. Read receipts are separate lightweight events, not messages, so marking a chat read never disturbs the ordering of the conversation itself.',
+        'A message is stored before it is delivered: store-then-forward. If the recipient is offline, the message waits in their inbox queue and is pushed when they reconnect, then the client pages back through history by sequence number. Because every message in a conversation has a sequence number from one writer, ordering survives retries and reconnects: a duplicate arrives with the same number and is ignored. Read receipts are separate lightweight events, not messages, so marking a chat read never disturbs the ordering of the conversation itself.',
         [
           metric('Store first', 'Always', undefined, 'good'),
           metric('Offline wait', 'Inbox queue'),
@@ -627,7 +627,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Store-then-forward adopted: no message is delivered before it is stored',
           'Offline messages wait in an inbox queue for reconnect',
         ],
-        'One writer per conversation hands out sequence numbers, which is what makes ordering simple — two writers would need to agree on the order first.',
+        'One writer per conversation hands out sequence numbers, which is what makes ordering simple: two writers would need to agree on the order first.',
         'Store first, deliver second, and a duplicate is just a number already seen.',
         {
           nodes: [
@@ -649,7 +649,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's6',
         'Bottlenecks and trade-offs',
-        'The bottlenecks are fan-out and hot conversations. A message to a group of 100,000 members must be delivered 100,000 times, so large groups are fanned out in chunks by worker services, not by the sender’s gateway. Presence is the second pressure point: a million heartbeats every 30 seconds is a steady drumbeat of writes, so presence is kept in memory and allowed to be slightly stale. Media is never stored in the message table — photos and files go to object storage, and the message carries only a reference. And when a gateway fails, its users reconnect elsewhere, which is why connection state lives in a shared store, not in gateway memory alone.',
+        'The bottlenecks are fan-out and hot conversations. A message to a group of 100,000 members must be delivered 100,000 times, so large groups are fanned out in chunks by worker services, not by the sender’s gateway. Presence is the second pressure point: a million heartbeats every 30 seconds is a steady drumbeat of writes, so presence is kept in memory and allowed to be slightly stale. Media is never stored in the message table: photos and files go to object storage, and the message carries only a reference. And when a gateway fails, its users reconnect elsewhere, which is why connection state lives in a shared store, not in gateway memory alone.',
         [
           metric('Group fan-out', '100,000', 'members'),
           metric('Heartbeat interval', '30', 's'),
@@ -660,7 +660,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Presence kept in memory and allowed to be slightly stale',
           'Media moved to object storage; messages carry only a reference',
         ],
-        'Presence is the feature users check most and trust least — showing someone online a minute after they left is a small lie everyone accepts, and exact presence would cost far more than it is worth.',
+        'Presence is the feature users check most and trust least: showing someone online a minute after they left is a small lie everyone accepts, and exact presence would cost far more than it is worth.',
         'Chunk the fan-out, soften the presence, and share the connection state.',
         {
           nodes: [
@@ -681,7 +681,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'A chat app is a real-time system built on durable storage: messages are stored with a per-conversation sequence number, then pushed over WebSockets held by gateway servers. Consistent hashing routes each user to one gateway, presence runs on heartbeats, and offline users catch up from their inbox queue. The bottlenecks are group fan-out, presence writes, and gateway failure — all handled by chunking work and keeping connection state shared. ' +
+      'A chat app is a real-time system built on durable storage: messages are stored with a per-conversation sequence number, then pushed over WebSockets held by gateway servers. Consistent hashing routes each user to one gateway, presence runs on heartbeats, and offline users catch up from their inbox queue. The bottlenecks are group fan-out, presence writes, and gateway failure: all handled by chunking work and keeping connection state shared. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['networking-fundamentals', 'database-scaling'],
   },
@@ -727,7 +727,7 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Functional needs listed: upload, transcode, store, stream, search, resume',
           'Non-functional needs listed: fast start, adaptive playback, global scale',
         ],
-        'Recommendations are a whole system of their own — this design names them as out of scope rather than pretending a search box covers them.',
+        'Recommendations are a whole system of their own: this design names them as out of scope rather than pretending a search box covers them.',
         'One upload, many versions, playback that never waits on a weak connection.',
         {
           nodes: [
@@ -747,7 +747,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's2',
         'Back-of-envelope estimates',
-        'The working assumption is 50,000 uploads a day at an average of 300 megabytes each, which is 15 terabytes of new video every day. Each video is transcoded into about five versions for different resolutions, totalling around a gigabyte stored per video, so storage grows by about 50 terabytes a day, or roughly 18 petabytes over a year. On the watch side, 50 million views a day at 30 minutes each means about a million people watching at any moment on average, and twice that at peak — two million viewers at 5 megabits a second is 10 terabits a second leaving the system.',
+        'The working assumption is 50,000 uploads a day at an average of 300 megabytes each, which is 15 terabytes of new video every day. Each video is transcoded into about five versions for different resolutions, totalling around a gigabyte stored per video, so storage grows by about 50 terabytes a day, or roughly 18 petabytes over a year. On the watch side, 50 million views a day at 30 minutes each means about a million people watching at any moment on average, and twice that at peak: two million viewers at 5 megabits a second is 10 terabits a second leaving the system.',
         [
           metric('Uploads', '50,000', '/day'),
           metric('Ingest', '15', 'TB/day'),
@@ -778,7 +778,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's3',
         'Data model and API',
-        'Video metadata lives in a database: video id, owner, title, description, upload time, duration, and processing status. The video files themselves never sit in the database — they live in object storage, and the metadata row holds references to each version. The API reflects the two very different jobs: POST /videos starts an upload and returns a resumable upload session, GET /videos/{id} returns metadata and the playback manifest, and GET /videos/{id}/manifest lists the available resolutions. Search runs on a separate index built from titles and descriptions, because the metadata database is the wrong tool for full-text search.',
+        'Video metadata lives in a database: video id, owner, title, description, upload time, duration, and processing status. The video files themselves never sit in the database: they live in object storage, and the metadata row holds references to each version. The API reflects the two very different jobs: POST /videos starts an upload and returns a resumable upload session, GET /videos/{id} returns metadata and the playback manifest, and GET /videos/{id}/manifest lists the available resolutions. Search runs on a separate index built from titles and descriptions, because the metadata database is the wrong tool for full-text search.',
         [
           metric('Metadata fields', '7'),
           metric('Upload API', 'Resumable'),
@@ -792,11 +792,11 @@ export const lessonsPartG: Record<string, Lesson> = {
         'Metadata in the database, bytes in object storage, words in a search index.',
         {
           nodes: [
-            node('client', 'client', 'Creator', 20, 150, { status: 'healthy' }),
+            node('client', 'client', 'Creator App', 20, 150, { status: 'healthy' }),
             node('server', 'server', 'API', 220, 150, { status: 'healthy' }),
-            node('meta', 'db', 'Video Metadata', 420, 60, { status: 'healthy', sublabel: 'Title, status' }),
+            node('meta', 'db', 'Video Metadata', 420, 10, { status: 'healthy', sublabel: 'Title, status' }),
             node('files', 'db', 'Object Storage', 420, 150, { status: 'healthy', sublabel: 'Video files' }),
-            node('search', 'db', 'Search Index', 420, 240, { status: 'healthy', sublabel: 'Titles + text' }),
+            node('search', 'db', 'Search Store', 420, 290, { status: 'healthy', sublabel: 'Titles + text' }),
           ],
           edges: [
             edge('client', 'server', 'POST /videos'),
@@ -812,7 +812,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's4',
         'Upload and transcoding pipeline',
-        'Uploads are chunked and resumable: a large file is sent in pieces, each piece acknowledged, so a dropped connection resumes instead of restarting. Finished uploads land in object storage and a job goes on a queue. Transcoder workers pull jobs, decode the original once, and produce the versions — high, medium, and low resolutions, plus thumbnails and a preview clip. Each version is itself stored as short segments, which is what makes adaptive playback possible later. Only when every version is ready does the metadata flip to published, so viewers never meet a half-built video.',
+        'Uploads are chunked and resumable: a large file is sent in pieces, each piece acknowledged, so a dropped connection resumes instead of restarting. Finished uploads land in object storage and a job goes on a queue. Transcoder workers pull jobs, decode the original once, and produce the versions: high, medium, and low resolutions, plus thumbnails and a preview clip. Each version is itself stored as short segments, which is what makes adaptive playback possible later. Only when every version is ready does the metadata flip to published, so viewers never meet a half-built video.',
         [
           metric('Versions', '5', 'per video'),
           metric('Segments', 'Seconds each'),
@@ -823,14 +823,14 @@ export const lessonsPartG: Record<string, Lesson> = {
           'Transcoding moved to a queue of worker jobs',
           'Publish gated on every version being ready',
         ],
-        'Transcoding is the slowest step by far, so it is the one that gets a queue — uploads would otherwise wait on encoding that takes minutes.',
+        'Transcoding is the slowest step by far, so it is the one that gets a queue: uploads would otherwise wait on encoding that takes minutes.',
         'Chunk the upload, queue the encoding, publish only when complete.',
         {
           nodes: [
             node('uploader', 'client', 'Uploader', 20, 150, { status: 'healthy', sublabel: 'Sends chunks' }),
             node('storage', 'db', 'Object Storage', 190, 150, { status: 'healthy' }),
             node('queue', 'queue', 'Transcode Queue', 360, 60, { status: 'busy', sublabel: 'Jobs wait here' }),
-            node('workers', 'server', 'Transcoders', 360, 240, { status: 'busy', sublabel: 'Encode versions' }),
+            node('workers', 'service', 'Transcoders', 360, 240, { status: 'busy', sublabel: 'Encode versions' }),
           ],
           edges: [
             edge('uploader', 'storage', 'Chunks'),
@@ -845,7 +845,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's5',
         'Playback at scale',
-        'Playback starts at the CDN, not at the origin. When a viewer presses play, the player fetches a manifest listing the available resolutions, then downloads short segments — a few seconds each — from the nearest CDN edge server. If the connection weakens, the player switches to a lower resolution for the next segment; if it improves, it steps back up. That is adaptive bitrate streaming, and it is why a video keeps playing on a train. Popular segments stay warm in edge caches, so the origin serves a segment once and the CDN serves it a million times.',
+        'Playback starts at the CDN, not at the origin. When a viewer presses play, the player fetches a manifest listing the available resolutions, then downloads short segments, a few seconds each, from the nearest CDN edge server. If the connection weakens, the player switches to a lower resolution for the next segment; if it improves, it steps back up. That is adaptive bitrate streaming, and it is why a video keeps playing on a train. Popular segments stay warm in edge caches, so the origin serves a segment once and the CDN serves it a million times.',
         [
           metric('Segment length', 'Few', 'seconds'),
           metric('Served from', 'CDN edge'),
@@ -877,7 +877,7 @@ export const lessonsPartG: Record<string, Lesson> = {
       step(
         's6',
         'Bottlenecks and trade-offs',
-        'The bottlenecks are compute, storage, and the long tail. Transcoding is the most expensive step: every upload is decoded and encoded several times, so the transcoder pool and its queue set the pace of publishing. Storage grows relentlessly — 50 terabytes a day — so cold videos move to cheaper storage and unwatched versions are deleted first. The long tail matters too: a million rarely-watched videos still need their segments stored, while a handful of viral videos need their segments cached at every edge. Live streaming is a different problem entirely, with latency measured in seconds instead of minutes, and this design does not pretend to solve it.',
+        'The bottlenecks are compute, storage, and the long tail. Transcoding is the most expensive step: every upload is decoded and encoded several times, so the transcoder pool and its queue set the pace of publishing. Storage grows relentlessly, 50 terabytes a day, so cold videos move to cheaper storage and unwatched versions are deleted first. The long tail matters too: a million rarely-watched videos still need their segments stored, while a handful of viral videos need their segments cached at every edge. Live streaming is a different problem entirely, with latency measured in seconds instead of minutes, and this design does not pretend to solve it.',
         [
           metric('Storage growth', '50', 'TB/day'),
           metric('Transcoding', 'Most expensive', undefined, 'warn'),

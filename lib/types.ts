@@ -30,7 +30,13 @@ export type NodeKind =
   | 'cache'
   | 'queue'
   | 'cdn'
-  | 'service';
+  | 'service'
+  | 'redis'
+  | 'kafka'
+  | 'k8s'
+  | 'docker'
+  | 'monitoring'
+  | 'security';
 
 export type NodeStatus = 'healthy' | 'busy' | 'degraded' | 'failed' | 'idle';
 
@@ -164,7 +170,7 @@ export interface QuizQuestion {
 
 /** One entry in the client-side search index. */
 export interface SearchEntry {
-  kind: 'lesson' | 'cheatsheet' | 'case-study' | 'quiz';
+  kind: 'lesson' | 'cheatsheet' | 'case-study' | 'quiz' | 'lab';
   id: string;
   title: string;
   subtitle: string;
@@ -186,7 +192,7 @@ export interface DesignProject {
   name: string;
   updatedAt: string;
   nodes: { id: string; kind: NodeKind; label: string; x: number; y: number; data: LabNodeData }[];
-  edges: { id: string; source: string; target: string; label?: string }[];
+  edges: { id: string; source: string; target: string; label?: string; kind?: EdgeKind }[];
 }
 
 /*

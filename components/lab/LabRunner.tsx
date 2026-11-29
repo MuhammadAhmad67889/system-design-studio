@@ -1,4 +1,4 @@
-'use client';
+"use client";
 
 /*
  * Lab runner: one guided lab on the Design Lab canvas.
@@ -15,16 +15,8 @@
  * the learner, never presented as verified.
  */
 
-import { useCallback, useRef, useState } from 'react';
-import Link from 'next/link';
-import {
-  addEdge,
-  useEdgesState,
-  useNodesState,
-  type Connection,
-  type EdgeChangeset,
-  type NodeChangeset,
-} from '@xyflow/react';
+import { useState } from "react";
+import Link from "next/link";
 import {
   ArrowLeft,
   Check,
@@ -38,63 +30,57 @@ import {
   RotateCcw,
   Undo,
   X,
-} from 'lucide-react';
-import type { Lab, LabTemplate, NodeStatus } from '@/lib/types';
-import { autoChecks, evaluateLabCheck, passedAutoCheckCount } from '@/lib/labs';
-import { getLesson } from '@/lib/content';
-import { useProgressStore } from '@/store/progress-store';
-import LabCanvas, { DEFAULT_EDGE_OPTIONS, type LabFlowEdge, type LabFlowNode } from '@/components/lab/LabCanvas';
-import LabPalette, { PALETTE_GROUPS, type PaletteItem } from '@/components/lab/LabPalette';
-import LabProperties from '@/components/lab/LabProperties';
-import { Badge, difficultyTone } from '@/components/ui/Badge';
-import { Card } from '@/components/ui/Card';
-
-const HISTORY_LIMIT = 50;
-
-type TrafficRate = 'Low' | 'Normal' | 'High';
-type Scenario = 'normal' | 'spike' | 'failure';
-
-const RATE_DURATIONS: Record<TrafficRate, number> = {
-  Low: 2.4,
-  Normal: 1.2,
-  High: 0.6,
-};
-
-interface Snapshot {
-  nodes: LabFlowNode[];
-  edges: LabFlowEdge[];
-}
-
-interface LogEntry {
-  id: number;
-  time: string;
-  message: string;
-}
+} from "lucide-react";
+import type { Lab, LabTemplate, NodeStatus } from "@/lib/types";
+import { autoChecks, evaluateLabCheck, passedAutoCheckCount } from "@/lib/labs";
+import { getLesson } from "@/lib/content";
+import { useProgressStore } from "@/store/progress-store";
+import { RATE_DURATIONS } from "@/lib/lab-flow";
+import LabCanvas, {
+  DEFAULT_EDGE_OPTIONS,
+  type LabFlowEdge,
+  type LabFlowNode,
+} from "@/components/lab/LabCanvas";
+import { useLabFlow } from "@/components/lab/useLabFlow";
+import LabPalette, { PALETTE_GROUPS } from "@/components/lab/LabPalette";
+import LabProperties from "@/components/lab/LabProperties";
+import { Badge, difficultyTone } from "@/components/ui/Badge";
+import { Button } from "@/components/ui/Button";
+import { Card } from "@/components/ui/Card";
 
 /** Palette defaults for a template node that carries no description. */
-function paletteDefaults(label: string, kind: LabTemplate['nodes'][number]['kind']) {
+function paletteDefaults(
+  label: string,
+  kind: LabTemplate["nodes"][number]["kind"],
+) {
   for (const group of PALETTE_GROUPS) {
-    const found = group.items.find((item) => item.label === label && item.kind === kind);
-    if (found) return { description: found.description, capacity: found.capacity };
+    const found = group.items.find(
+      (item) => item.label === label && item.kind === kind,
+    );
+    if (found)
+      return { description: found.description, capacity: found.capacity };
   }
-  return { description: '', capacity: '' };
+  return { description: "", capacity: "" };
 }
 
 /** Same template-to-flow shape as the Design Lab's projectToFlow. */
-function templateToFlow(template: LabTemplate): { nodes: LabFlowNode[]; edges: LabFlowEdge[] } {
+function templateToFlow(template: LabTemplate): {
+  nodes: LabFlowNode[];
+  edges: LabFlowEdge[];
+} {
   return {
     nodes: template.nodes.map((node) => {
       const defaults = paletteDefaults(node.label, node.kind);
       return {
         id: node.id,
-        type: 'lab' as const,
+        type: "lab" as const,
         position: { x: node.x, y: node.y },
         data: {
           label: node.label,
           kind: node.kind,
           description: node.description ?? defaults.description,
           capacity: node.capacity ?? defaults.capacity,
-          status: 'healthy' as NodeStatus,
+          status: "healthy" as NodeStatus,
         },
       };
     }),
@@ -103,6 +89,7 @@ function templateToFlow(template: LabTemplate): { nodes: LabFlowNode[]; edges: L
       source: edge.from,
       target: edge.to,
       label: edge.label,
+      data: { kind: "request" },
       ...DEFAULT_EDGE_OPTIONS,
     })),
   };
@@ -110,29 +97,54 @@ function templateToFlow(template: LabTemplate): { nodes: LabFlowNode[]; edges: L
 
 function LabRunnerInner({ lab }: { lab: Lab }) {
   const starter = templateToFlow(lab.starter);
-  const [nodes, setNodes, onNodesChangeRaw] = useNodesState<LabFlowNode>(starter.nodes);
-  const [edges, setEdges, onEdgesChangeRaw] = useEdgesState<LabFlowEdge>(starter.edges);
-  const [past, setPast] = useState<Snapshot[]>([]);
-  const [future, setFuture] = useState<Snapshot[]>([]);
-  const [selectedNodeId, setSelectedNodeId] = useState<string | null>(null);
-  const [selectedEdgeId, setSelectedEdgeId] = useState<string | null>(null);
+  const flow = useLabFlow({
+    initialNodes: starter.nodes,
+    initialEdges: starter.edges,
+  });
+  const {
+    nodes,
+    edges,
+    onNodesChange,
+    onEdgesChange,
+    onConnect,
+    onReconnect,
+    tidyUp,
+    view,
+    toggleView,
+    blockedEdgeIds,
+    addNode,
+    updateNode,
+    deleteNode,
+    updateEdge,
+    deleteEdge,
+    loadFlow,
+    undo,
+    redo,
+    canUndo,
+    canRedo,
+    pushHistory,
+    selectedNode,
+    selectedEdge,
+    handleSelectionChange,
+    handleNodeDragStart,
+    handleNodeDragStop,
+    refit,
+    playing,
+    togglePlaying,
+    trafficRate,
+    setTrafficRate,
+    scenario,
+    handleScenario,
+    eventLog,
+  } = flow;
   const [showSolution, setShowSolution] = useState(false);
   const [openHints, setOpenHints] = useState<Set<string>>(new Set());
 
-  const [playing, setPlaying] = useState(false);
-  const [trafficRate, setTrafficRate] = useState<TrafficRate>('Normal');
-  const [scenario, setScenario] = useState<Scenario>('normal');
-  const [eventLog, setEventLog] = useState<LogEntry[]>([]);
-
-  const fitViewRef = useRef<() => void>(() => {});
-  const idCounter = useRef(100);
-  const logCounter = useRef(0);
-  const dragSnapshot = useRef<Snapshot | null>(null);
-  const scenarioNodeIds = useRef<string[]>([]);
-
   const entry = useProgressStore((state) => state.labProgress[lab.id]);
   const toggleLabStep = useProgressStore((state) => state.toggleLabStep);
-  const toggleLabSelfCheck = useProgressStore((state) => state.toggleLabSelfCheck);
+  const toggleLabSelfCheck = useProgressStore(
+    (state) => state.toggleLabSelfCheck,
+  );
   const completeLab = useProgressStore((state) => state.completeLab);
   const resetLabProgress = useProgressStore((state) => state.resetLabProgress);
 
@@ -140,191 +152,17 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
   const doneSelfChecks = new Set(entry?.doneSelfChecks ?? []);
   const completed = entry?.completed ?? false;
 
-  const logEvent = useCallback((message: string) => {
-    const entryLog: LogEntry = {
-      id: ++logCounter.current,
-      time: new Date().toLocaleTimeString(),
-      message,
-    };
-    setEventLog((log) => [entryLog, ...log].slice(0, 30));
-  }, []);
-
-  // Push the current flow onto the undo stack before a discrete change.
-  const pushHistory = useCallback(() => {
-    setPast((previous) => [...previous.slice(-(HISTORY_LIMIT - 1)), { nodes, edges }]);
-    setFuture([]);
-  }, [nodes, edges]);
-
-  function undo() {
-    const previous = past[past.length - 1];
-    if (!previous) return;
-    setFuture((next) => [{ nodes, edges }, ...next]);
-    setPast(past.slice(0, -1));
-    setNodes(previous.nodes);
-    setEdges(previous.edges);
-  }
-
-  function redo() {
-    const next = future[0];
-    if (!next) return;
-    setPast((previous) => [...previous, { nodes, edges }]);
-    setFuture(future.slice(1));
-    setNodes(next.nodes);
-    setEdges(next.edges);
-  }
-
-  const onNodesChange = useCallback(
-    (changes: NodeChangeset<LabFlowNode>) => {
-      if (changes.getByType('remove').length > 0) {
-        pushHistory();
-      }
-      onNodesChangeRaw(changes);
-    },
-    [onNodesChangeRaw, pushHistory],
-  );
-
-  const onEdgesChange = useCallback(
-    (changes: EdgeChangeset<LabFlowEdge>) => {
-      if (changes.getByType('remove').length > 0) {
-        pushHistory();
-      }
-      onEdgesChangeRaw(changes);
-    },
-    [onEdgesChangeRaw, pushHistory],
-  );
-
-  const onConnect = useCallback(
-    (connection: Connection) => {
-      pushHistory();
-      setEdges((current) =>
-        addEdge({ ...connection, label: 'request', ...DEFAULT_EDGE_OPTIONS }, current),
-      );
-    },
-    [pushHistory, setEdges],
-  );
-
-  function addNode(item: PaletteItem, position?: { x: number; y: number }) {
-    pushHistory();
-    const id = `node-${++idCounter.current}`;
-    const spot = position ?? {
-      x: 120 + (nodes.length % 4) * 60,
-      y: 120 + Math.floor(nodes.length / 4) * 60,
-    };
-    const node: LabFlowNode = {
-      id,
-      type: 'lab',
-      position: spot,
-      data: {
-        label: item.label,
-        kind: item.kind,
-        description: item.description,
-        capacity: item.capacity,
-        status: 'healthy',
-      },
-    };
-    setNodes((current) => [...current, node]);
-    setSelectedNodeId(id);
-    setSelectedEdgeId(null);
-  }
-
-  function updateNode(id: string, patch: Partial<LabFlowNode['data']>) {
-    setNodes((current) =>
-      current.map((node) =>
-        node.id === id ? { ...node, data: { ...node.data, ...patch } } : node,
-      ),
-    );
-  }
-
-  function deleteNode(id: string) {
-    pushHistory();
-    setNodes((current) => current.filter((node) => node.id !== id));
-    setEdges((current) => current.filter((edge) => edge.source !== id && edge.target !== id));
-    setSelectedNodeId(null);
-  }
-
-  function updateEdge(id: string, label: string) {
-    setEdges((current) =>
-      current.map((edge) => (edge.id === id ? { ...edge, label } : edge)),
-    );
-  }
-
-  function deleteEdge(id: string) {
-    pushHistory();
-    setEdges((current) => current.filter((edge) => edge.id !== id));
-    setSelectedEdgeId(null);
-  }
-
   /** Reset the canvas to the starter template. Step and check ticks stay. */
   function loadStarter() {
     pushHistory();
-    const flow = templateToFlow(lab.starter);
-    setNodes(flow.nodes);
-    setEdges(flow.edges);
-    setSelectedNodeId(null);
-    setSelectedEdgeId(null);
+    const starterFlow = templateToFlow(lab.starter);
+    loadFlow(starterFlow.nodes, starterFlow.edges);
   }
 
   function loadSolution() {
     pushHistory();
-    const flow = templateToFlow(lab.solution.template);
-    setNodes(flow.nodes);
-    setEdges(flow.edges);
-    setSelectedNodeId(null);
-    setSelectedEdgeId(null);
-  }
-
-  function restoreScenarioNodes() {
-    if (scenarioNodeIds.current.length === 0) return;
-    const ids = scenarioNodeIds.current;
-    scenarioNodeIds.current = [];
-    setNodes((current) =>
-      current.map((node) =>
-        ids.includes(node.id) ? { ...node, data: { ...node.data, status: 'healthy' } } : node,
-      ),
-    );
-  }
-
-  function setNodeStatus(id: string, status: NodeStatus) {
-    setNodes((current) =>
-      current.map((node) =>
-        node.id === id ? { ...node, data: { ...node.data, status } } : node,
-      ),
-    );
-  }
-
-  function handleScenario(next: Scenario) {
-    // Undo whatever the previous scenario did to node statuses first.
-    restoreScenarioNodes();
-    setScenario(next);
-
-    if (next === 'normal') {
-      logEvent('Traffic back to normal.');
-      return;
-    }
-
-    if (next === 'spike') {
-      const target = nodes.find((node) => node.data.kind === 'server' || node.data.kind === 'service');
-      if (target) {
-        scenarioNodeIds.current = [target.id];
-        setNodeStatus(target.id, 'busy');
-        logEvent(`Traffic spike: request rate 10× normal — ${target.data.label} is busy.`);
-      } else {
-        logEvent('Traffic spike: request rate 10× normal.');
-      }
-      return;
-    }
-
-    // Node failure: take down the first server on the canvas.
-    const target =
-      nodes.find((node) => node.data.kind === 'server') ??
-      nodes.find((node) => node.data.kind === 'service');
-    if (!target) {
-      logEvent('Node failure requested, but there is no server node on the canvas to fail.');
-      return;
-    }
-    scenarioNodeIds.current = [target.id];
-    setNodeStatus(target.id, 'failed');
-    logEvent(`Node failure: ${target.data.label} is down — traffic is rerouting.`);
+    const solutionFlow = templateToFlow(lab.solution.template);
+    loadFlow(solutionFlow.nodes, solutionFlow.edges);
   }
 
   function toggleHint(stepId: string) {
@@ -336,28 +174,27 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
     });
   }
 
-  const selectedNode = nodes.find((node) => node.id === selectedNodeId) ?? null;
-  const selectedEdge = edges.find((edge) => edge.id === selectedEdgeId) ?? null;
-
   // Checks read the live canvas, reduced to what the checker needs.
   const checkNodes = nodes.map((node) => ({
     id: node.id,
     kind: node.data.kind,
     label: node.data.label,
   }));
-  const checkEdges = edges.map((edge) => ({ source: edge.source, target: edge.target }));
+  const checkEdges = edges.map((edge) => ({
+    source: edge.source,
+    target: edge.target,
+  }));
   const auto = autoChecks(lab);
   const passed = passedAutoCheckCount(lab, checkNodes, checkEdges);
   const allAutoPass = auto.length > 0 && passed === auto.length;
   const relatedLessons = lab.relatedLessons
     .map((lessonId) => getLesson(lessonId))
-    .filter((lesson): lesson is NonNullable<typeof lesson> => lesson !== undefined);
-
-  const toolbarButton =
-    'inline-flex items-center gap-1.5 rounded-md border-2 border-line bg-surface px-3 py-1.5 font-display text-sm font-bold hover:border-ink disabled:cursor-not-allowed disabled:opacity-40';
+    .filter(
+      (lesson): lesson is NonNullable<typeof lesson> => lesson !== undefined,
+    );
 
   return (
-    <div className="mx-auto w-full max-w-7xl px-4 py-8 sm:px-6">
+    <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
       <Link
         href="/labs"
         className="inline-flex items-center gap-1.5 font-display text-sm font-bold text-muted hover:text-ink"
@@ -366,9 +203,6 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
         All labs
       </Link>
       <header className="mt-3">
-        <p className="font-display text-sm font-bold uppercase tracking-wide text-muted">
-          Lab {lab.number}
-        </p>
         <h1 className="mt-2 text-3xl font-bold sm:text-4xl">{lab.title}</h1>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Badge tone={difficultyTone(lab.difficulty)}>{lab.difficulty}</Badge>
@@ -386,17 +220,21 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
         {/* Left column: intro, steps, checks, completion */}
         <div className="order-1 space-y-6 lg:w-[320px] lg:shrink-0">
           <Card className="p-5">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted">
+            <h2 className="font-display text-sm font-bold text-muted">
               The goal
             </h2>
-            <p className="mt-2 text-sm leading-relaxed sm:text-base">{lab.goal}</p>
-            <h2 className="mt-4 font-display text-sm font-bold uppercase tracking-wide text-muted">
+            <p className="mt-2 text-sm leading-relaxed sm:text-base">
+              {lab.goal}
+            </p>
+            <h2 className="mt-4 font-display text-sm font-bold text-muted">
               Why it matters
             </h2>
-            <p className="mt-2 text-sm leading-relaxed text-muted">{lab.whyItMatters}</p>
+            <p className="mt-2 text-sm leading-relaxed text-muted">
+              {lab.whyItMatters}
+            </p>
             {relatedLessons.length > 0 ? (
               <>
-                <h2 className="mt-4 font-display text-sm font-bold uppercase tracking-wide text-muted">
+                <h2 className="mt-4 font-display text-sm font-bold text-muted">
                   Related lessons
                 </h2>
                 <ul className="mt-2 space-y-1.5">
@@ -416,7 +254,7 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
           </Card>
 
           <Card className="p-5">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted">
+            <h2 className="font-display text-sm font-bold text-muted">
               Steps
             </h2>
             <ol className="mt-3 space-y-4">
@@ -429,8 +267,8 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                       <span
                         className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-full border-[1.5px] font-mono text-xs font-bold ${
                           done
-                            ? 'border-healthy bg-leaf text-ink'
-                            : 'border-line bg-raised text-muted'
+                            ? "border-healthy bg-leaf text-ink"
+                            : "border-line bg-raised text-muted"
                         }`}
                         aria-hidden
                       >
@@ -444,19 +282,20 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                           {step.instruction}
                         </p>
                         <div className="mt-2 flex flex-wrap items-center gap-3">
-                          <button
-                            type="button"
+                          <Button
+                            variant="ghost"
+                            size="sm"
                             onClick={() => toggleHint(step.id)}
                             aria-expanded={hintOpen}
-                            className="inline-flex items-center gap-1 font-display text-xs font-bold text-muted hover:text-ink"
+                            className="px-2 text-xs text-muted"
                           >
                             <Lightbulb className="h-4 w-4" aria-hidden />
-                            {hintOpen ? 'Hide hint' : 'Show hint'}
+                            {hintOpen ? "Hide hint" : "Show hint"}
                             <ChevronDown
-                              className={`h-3.5 w-3.5 transition-transform ${hintOpen ? 'rotate-180' : ''}`}
+                              className={`h-3.5 w-3.5 transition-transform motion-reduce:transition-none ${hintOpen ? "rotate-180" : ""}`}
                               aria-hidden
                             />
-                          </button>
+                          </Button>
                           <label className="inline-flex cursor-pointer items-center gap-1.5 text-sm">
                             <input
                               type="checkbox"
@@ -478,27 +317,28 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                 );
               })}
             </ol>
-            <button
-              type="button"
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => resetLabProgress(lab.id)}
-              className="mt-5 inline-flex items-center gap-1.5 rounded-md border border-line px-2.5 py-1.5 font-display text-xs font-bold text-muted hover:text-ink"
+              className="mt-5 text-xs text-muted"
             >
               <RotateCcw className="h-3.5 w-3.5" aria-hidden />
               Reset step and check ticks
-            </button>
+            </Button>
           </Card>
 
           <Card className="p-5">
-            <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted">
+            <h2 className="font-display text-sm font-bold text-muted">
               Checks
             </h2>
             <p className="mt-1 text-sm text-muted">
-              {passed} of {auto.length} checks passing — evaluated live from
+              {passed} of {auto.length} checks passing, evaluated live from
               your canvas.
             </p>
             <ul className="mt-3 space-y-3">
               {lab.checks.map((check) => {
-                if (check.kind === 'self') {
+                if (check.kind === "self") {
                   const ticked = doneSelfChecks.has(check.id);
                   return (
                     <li key={check.id} className="flex items-start gap-2.5">
@@ -512,7 +352,7 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                       <span className="text-sm leading-relaxed">
                         {check.text}
                         <span className="block text-xs text-muted">
-                          Self-check — you tick this yourself
+                          Self-check: you tick this yourself
                         </span>
                       </span>
                     </li>
@@ -524,7 +364,9 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                   <li key={check.id} className="flex items-start gap-2.5">
                     <span
                       className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-[1.5px] ${
-                        pass ? 'border-healthy bg-leaf' : 'border-line bg-raised'
+                        pass
+                          ? "border-healthy bg-leaf"
+                          : "border-line bg-raised"
                       }`}
                       aria-hidden
                     >
@@ -537,7 +379,7 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                     <span className="text-sm leading-relaxed">
                       {check.text}
                       <span className="block font-display text-xs font-bold">
-                        {pass ? 'Pass' : 'Fail'}
+                        {pass ? "Pass" : "Fail"}
                       </span>
                     </span>
                   </li>
@@ -548,22 +390,21 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
             <div className="mt-5 border-t border-line pt-4">
               {completed ? (
                 <p className="text-sm font-bold" role="status">
-                  Lab complete — well done.
+                  Lab complete. Well done.
                 </p>
               ) : (
                 <>
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
                     onClick={() => completeLab(lab.id)}
                     disabled={!allAutoPass}
-                    className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-leaf px-3 py-2 font-display text-sm font-bold shadow-offset disabled:cursor-not-allowed disabled:opacity-40"
                   >
                     <Check className="h-4 w-4" aria-hidden />
                     Mark lab complete
-                  </button>
+                  </Button>
                   {!allAutoPass ? (
                     <p className="mt-2 text-sm text-muted">
-                      {passed} of {auto.length} checks passing — finish the
+                      {passed} of {auto.length} checks passing. Finish the
                       remaining checks to mark this lab complete.
                     </p>
                   ) : null}
@@ -574,20 +415,21 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
 
           {showSolution ? (
             <Card className="p-5">
-              <h2 className="font-display text-sm font-bold uppercase tracking-wide text-muted">
+              <h2 className="font-display text-sm font-bold text-muted">
                 Solution
               </h2>
               <p className="mt-2 text-base font-bold">{lab.solution.title}</p>
               <p className="mt-1 text-sm leading-relaxed text-muted">
                 {lab.solution.explanation}
               </p>
-              <button
-                type="button"
+              <Button
+                variant="secondary"
+                size="sm"
                 onClick={loadSolution}
-                className="mt-4 inline-flex items-center gap-2 rounded-md border-2 border-ink bg-surface px-3 py-1.5 font-display text-sm font-bold shadow-offset"
+                className="mt-4"
               >
                 Load solution onto canvas
-              </button>
+              </Button>
             </Card>
           ) : null}
         </div>
@@ -595,33 +437,47 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
         {/* Center: toolbar, canvas, traffic simulation */}
         <div className="order-2 min-w-0 flex-1">
           <div className="flex flex-wrap items-center gap-2 rounded-xl border-[1.5px] border-line bg-surface px-3 py-3">
-            <button type="button" onClick={loadStarter} className={toolbarButton}>
+            <Button variant="secondary" size="sm" onClick={loadStarter}>
               <RotateCcw className="h-4 w-4" aria-hidden /> Load starter
-            </button>
-            <button
-              type="button"
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
               onClick={() => setShowSolution((value) => !value)}
               aria-expanded={showSolution}
-              className={toolbarButton}
             >
               <Eye className="h-4 w-4" aria-hidden />
-              {showSolution ? 'Hide solution' : 'Show solution'}
-            </button>
-            <button type="button" onClick={undo} disabled={past.length === 0} className={toolbarButton}>
+              {showSolution ? "Hide solution" : "Show solution"}
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={undo}
+              disabled={!canUndo}
+            >
               <Undo className="h-4 w-4" aria-hidden /> Undo
-            </button>
-            <button type="button" onClick={redo} disabled={future.length === 0} className={toolbarButton}>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={redo}
+              disabled={!canRedo}
+            >
               <Redo className="h-4 w-4" aria-hidden /> Redo
-            </button>
-            <button type="button" onClick={() => fitViewRef.current()} className={toolbarButton}>
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              onClick={refit}
+            >
               <Maximize2 className="h-4 w-4" aria-hidden /> Fit view
-            </button>
+            </Button>
           </div>
 
           <div className="mt-4 flex flex-col overflow-hidden rounded-xl border-[1.5px] border-line lg:flex-row">
             <LabPalette onAddNode={(item) => addNode(item)} />
             <div
-              className={`lab-flow relative h-[400px] shrink-0 lg:h-[560px] lg:flex-1 ${playing ? '' : 'sim-paused'}`}
+              className={`lab-flow relative h-[400px] shrink-0 lg:h-[560px] lg:flex-1 ${playing ? "" : "sim-paused"}`}
             >
               {/* Traffic rate drives how fast the edge dashes travel. */}
               <style>{`.lab-flow .sim-flow-line { animation-duration: ${RATE_DURATIONS[trafficRate]}s; }`}</style>
@@ -631,39 +487,25 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                 onNodesChange={onNodesChange}
                 onEdgesChange={onEdgesChange}
                 onConnect={onConnect}
+                onReconnect={onReconnect}
                 onAddNode={(item, position) => addNode(item, position)}
-                onSelectionChange={({ nodes: selectedNodes, edges: selectedEdges }) => {
-                  setSelectedNodeId(selectedNodes[0]?.id ?? null);
-                  setSelectedEdgeId(selectedEdges[0]?.id ?? null);
-                }}
-                onNodeDragStart={() => {
-                  dragSnapshot.current = { nodes, edges };
-                }}
-                onNodeDragStop={() => {
-                  if (dragSnapshot.current) {
-                    setPast((previous) => [
-                      ...previous.slice(-(HISTORY_LIMIT - 1)),
-                      dragSnapshot.current as Snapshot,
-                    ]);
-                    setFuture([]);
-                    dragSnapshot.current = null;
-                  }
-                }}
-                fitViewRef={fitViewRef}
+                onSelectionChange={handleSelectionChange}
+                onNodeDragStart={handleNodeDragStart}
+                onNodeDragStop={handleNodeDragStop}
+                fitViewRef={flow.fitViewRef}
+                view={view}
+                onToggleView={toggleView}
+                onTidyUp={tidyUp}
+                blockedEdgeIds={blockedEdgeIds}
               />
             </div>
           </div>
 
           <div className="mt-4 rounded-xl border-[1.5px] border-line bg-surface px-4 py-3">
             <div className="flex flex-wrap items-center gap-2">
-              <button
-                type="button"
-                onClick={() => {
-                  const next = !playing;
-                  setPlaying(next);
-                  logEvent(next ? 'Traffic started.' : 'Traffic paused.');
-                }}
-                className="inline-flex items-center gap-2 rounded-md border-2 border-ink bg-leaf px-3 py-1.5 font-display text-sm font-bold shadow-offset"
+              <Button
+                size="sm"
+                onClick={togglePlaying}
               >
                 {playing ? (
                   <>
@@ -674,14 +516,20 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                     <Play className="h-4 w-4" aria-hidden /> Play traffic
                   </>
                 )}
-              </button>
+              </Button>
 
               <label className="inline-flex items-center gap-2 text-sm">
-                <span className="font-display text-xs font-bold">Traffic rate</span>
+                <span className="font-display text-xs font-bold">
+                  Traffic rate
+                </span>
                 <select
                   value={trafficRate}
-                  onChange={(event) => setTrafficRate(event.target.value as TrafficRate)}
-                  className="rounded-md border-2 border-line bg-bg px-2 py-1.5 text-sm"
+                  onChange={(event) =>
+                    setTrafficRate(
+                      event.target.value as typeof trafficRate,
+                    )
+                  }
+                  className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
                 >
                   <option value="Low">Low</option>
                   <option value="Normal">Normal</option>
@@ -693,8 +541,12 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                 <span className="font-display text-xs font-bold">Scenario</span>
                 <select
                   value={scenario}
-                  onChange={(event) => handleScenario(event.target.value as Scenario)}
-                  className="rounded-md border-2 border-line bg-bg px-2 py-1.5 text-sm"
+                  onChange={(event) =>
+                    handleScenario(
+                      event.target.value as typeof scenario,
+                    )
+                  }
+                  className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
                 >
                   <option value="normal">Normal</option>
                   <option value="spike">Traffic spike</option>
@@ -704,18 +556,24 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
             </div>
 
             <div className="mt-3">
-              <h2 className="font-display text-xs font-bold uppercase tracking-wide text-muted">
+              <h2 className="font-display text-xs font-bold text-muted">
                 Event log
               </h2>
               {eventLog.length === 0 ? (
                 <p className="mt-1 text-sm text-muted">
-                  Press Play traffic or pick a scenario — events will appear here.
+                  Press Play traffic or pick a scenario. Events will appear
+                  here.
                 </p>
               ) : (
-                <ul className="mt-1 max-h-32 space-y-1 overflow-y-auto text-sm" aria-live="polite">
+                <ul
+                  className="mt-1 max-h-32 space-y-1 overflow-y-auto text-sm"
+                  aria-live="polite"
+                >
                   {eventLog.map((entry) => (
                     <li key={entry.id} className="flex gap-2">
-                      <span className="shrink-0 font-mono text-xs text-muted">{entry.time}</span>
+                      <span className="shrink-0 font-mono text-xs text-muted">
+                        {entry.time}
+                      </span>
                       <span>{entry.message}</span>
                     </li>
                   ))}
@@ -730,6 +588,18 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
           <LabProperties
             selectedNode={selectedNode}
             selectedEdge={selectedEdge}
+            edgeEndpointLabels={
+              selectedEdge
+                ? {
+                    source:
+                      nodes.find((node) => node.id === selectedEdge.source)
+                        ?.data.label ?? selectedEdge.source,
+                    target:
+                      nodes.find((node) => node.id === selectedEdge.target)
+                        ?.data.label ?? selectedEdge.target,
+                  }
+                : null
+            }
             onUpdateNode={updateNode}
             onDeleteNode={deleteNode}
             onUpdateEdge={updateEdge}

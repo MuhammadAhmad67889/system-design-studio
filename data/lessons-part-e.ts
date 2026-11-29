@@ -66,7 +66,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's2',
         'The monolith grows up',
-        'Growth changes the maths. Four teams now share the same codebase, and every release needs all of them to agree, because one deploy ships everyone\'s changes together. A slow report query can starve the checkout of memory, since both run in the same process. Scaling means copying the whole application, even when only checkout is busy. The monolith is not broken — it has simply outgrown the team and traffic it was built for.',
+        'Growth changes the maths. Four teams now share the same codebase, and every release needs all of them to agree, because one deploy ships everyone\'s changes together. A slow report query can starve the checkout of memory, since both run in the same process. Scaling means copying the whole application, even when only checkout is busy. The monolith is not broken: it has simply outgrown the team and traffic it was built for.',
         [
           metric('Teams sharing it', '4'),
           metric('Deploy time', '25', 'min'),
@@ -106,7 +106,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'The application splits along business boundaries',
           'Each service deploys and scales on its own, with its own database',
         ],
-        'A service boundary should follow a business capability — orders, payments, inventory — not a layer like "the database service".',
+        'A service boundary should follow a business capability, orders, payments, inventory, not a layer like "the database service".',
         'Microservices trade in-process calls for independent deploys.',
         {
           nodes: [
@@ -158,7 +158,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's5',
         'The middle path: a modular monolith',
-        'There is a middle path: the modular monolith. The code is split into strict modules with clear boundaries — orders cannot reach into payments\' tables — but everything still deploys as one unit. You get most of the discipline of services without the network, the separate databases, or the operations burden. If one module later needs to scale or ship alone, its boundary is already drawn, and extracting it is a real job instead of a rewrite.',
+        'There is a middle path: the modular monolith. The code is split into strict modules with clear boundaries, orders cannot reach into payments\' tables, but everything still deploys as one unit. You get most of the discipline of services without the network, the separate databases, or the operations burden. If one module later needs to scale or ship alone, its boundary is already drawn, and extracting it is a real job instead of a rewrite.',
         [
           metric('Deployables', '1'),
           metric('Module boundaries', 'Strict'),
@@ -187,7 +187,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'A monolith is one deployable with in-process calls: simple to build, test, and run, and the right choice for most new products. Microservices split the system by business capability so teams can deploy and scale independently — but every split adds network calls, failure modes, and operational work. The modular monolith sits between them: strict module boundaries inside one deployable, ready to split later. Choose by team size and scaling need, not by fashion. ' +
+      'A monolith is one deployable with in-process calls: simple to build, test, and run, and the right choice for most new products. Microservices split the system by business capability so teams can deploy and scale independently, but every split adds network calls, failure modes, and operational work. The modular monolith sits between them: strict module boundaries inside one deployable, ready to split later. Choose by team size and scaling need, not by fashion. ' +
       ILLUSTRATIVE,
   },
   l29: {
@@ -225,7 +225,7 @@ export const lessonsPartE: Record<string, Lesson> = {
         {
           nodes: [
             node('client', 'client', 'Client', 20, 150, { status: 'healthy', sublabel: 'Knows 20 addresses' }),
-            node('users', 'service', 'Users', 260, 40, { status: 'healthy' }),
+            node('users', 'service', 'Users Service', 260, 40, { status: 'healthy' }),
             node('orders', 'service', 'Orders', 260, 150, { status: 'healthy' }),
             node('payments', 'service', 'Payments', 260, 260, { status: 'healthy' }),
           ],
@@ -242,7 +242,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's2',
         'The gateway arrives',
-        'An API gateway is the single front door. Clients talk only to the gateway, and it routes each request to the right service: /orders goes to the orders service, /payments to payments. One place also handles the cross-cutting jobs — checking login, enforcing rate limits, logging, and translating between versions. Services behind it stay simple, because they no longer repeat those jobs, and clients stay simple, because they only ever learn one address.',
+        'An API gateway is the single front door. Clients talk only to the gateway, and it routes each request to the right service: /orders goes to the orders service, /payments to payments. One place also handles the cross-cutting jobs: checking login, enforcing rate limits, logging, and translating between versions. Services behind it stay simple, because they no longer repeat those jobs, and clients stay simple, because they only ever learn one address.',
         [
           metric('Addresses a client knows', '1'),
           metric('Login checks per request', '1'),
@@ -276,7 +276,7 @@ export const lessonsPartE: Record<string, Lesson> = {
         'Routing in action',
         'Routing is the gateway\'s core job, and it is usually based on the request path or host. A request for /orders/42 goes to the orders service, while /search?q=shoes goes to search. The gateway can also split traffic: send one in ten requests to a new version of a service to test it on real users, or route mobile clients to a lighter response. Routing rules live in one place, so changing them is a configuration change, not a release of every client.',
         [
-          metric('Routing rules', '1', 'place'),
+          metric('Routing rules', '1 place'),
           metric('Traffic to new version', '10', '%'),
           metric('Client releases to change routing', '0'),
         ],
@@ -306,7 +306,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's4',
         'Service discovery: finding the services',
-        'Services come and go: they scale up, crash, and restart on new machines with new addresses. Service discovery keeps a registry — a live list of which instances of each service are running and where. Each service registers itself when it starts and sends regular heartbeats; the registry removes any instance whose heartbeat stops. The gateway asks the registry where the orders service lives right now, instead of trusting an address written down months ago.',
+        'Services come and go: they scale up, crash, and restart on new machines with new addresses. Service discovery keeps a registry: a live list of which instances of each service are running and where. Each service registers itself when it starts and sends regular heartbeats; the registry removes any instance whose heartbeat stops. The gateway asks the registry where the orders service lives right now, instead of trusting an address written down months ago.',
         [
           metric('Orders instances', '3'),
           metric('Heartbeat interval', '10', 's'),
@@ -337,7 +337,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's5',
         'The gateway is a risk too',
-        'The gateway is powerful, so it is also a risk. If it goes down, every service behind it becomes unreachable, so gateways run as several copies behind a load balancer, with no state of their own. The registry has the same rule: it must stay available, or nothing can be found. Keep the gateway thin, too — business logic belongs in the services, not in the front door, or the gateway quietly becomes the monolith you were trying to escape.',
+        'The gateway is powerful, so it is also a risk. If it goes down, every service behind it becomes unreachable, so gateways run as several copies behind a load balancer, with no state of their own. The registry has the same rule: it must stay available, or nothing can be found. Keep the gateway thin, too: business logic belongs in the services, not in the front door, or the gateway quietly becomes the monolith you were trying to escape.',
         [
           metric('Gateway copies', '3'),
           metric('Gateway state', 'None'),
@@ -347,7 +347,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'The gateway runs as three copies behind a load balancer',
           'Business logic stays in the services, not in the front door',
         ],
-        'If the gateway goes down, every service behind it becomes unreachable — so it runs as several stateless copies.',
+        'If the gateway goes down, every service behind it becomes unreachable, so it runs as several stateless copies.',
         'A front door must not become a single point of failure.',
         {
           nodes: [
@@ -403,11 +403,11 @@ export const lessonsPartE: Record<string, Lesson> = {
           'One order touches orders, payments, and inventory',
           'Each service owns its own database, so no single commit spans them',
         ],
-        'In a monolith one database transaction would do all three steps or none of them — across services, that option does not exist.',
+        'In a monolith one database transaction would do all three steps or none of them, across services, that option does not exist.',
         'No shared database means no shared transaction.',
         {
           nodes: [
-            node('client', 'client', 'Customer', 20, 150, { status: 'healthy', sublabel: 'Places an order' }),
+            node('client', 'user', 'Customer', 20, 150, { status: 'healthy', sublabel: 'Places an order' }),
             node('orders', 'service', 'Orders', 260, 40, { status: 'healthy', sublabel: 'Records the order' }),
             node('payments', 'service', 'Payments', 260, 150, { status: 'healthy', sublabel: 'Charges the card' }),
             node('inventory', 'service', 'Inventory', 260, 260, { status: 'healthy', sublabel: 'Reserves the item' }),
@@ -435,7 +435,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'A coordinator asks every service to prepare, then to commit',
           'Services hold locks while waiting for the coordinator\'s decision',
         ],
-        'If the coordinator crashes mid-way, the services are stuck waiting — that blocking is why two-phase commit is rare between microservices.',
+        'If the coordinator crashes mid-way, the services are stuck waiting, that blocking is why two-phase commit is rare between microservices.',
         'Two-phase commit buys consistency with blocking locks.',
         {
           nodes: [
@@ -467,7 +467,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'The order breaks into three local transactions',
           'If inventory fails, compensations run in reverse: refund, then cancel',
         ],
-        'A compensating action undoes a step that already committed — it is a new business action, like a refund, not a database rollback.',
+        'A compensating action undoes a step that already committed: it is a new business action, like a refund, not a database rollback.',
         'A saga accepts a window of partial state in exchange for no blocking.',
         {
           nodes: [
@@ -521,7 +521,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's5',
         'Orchestration: one coordinator in charge',
-        'An orchestrated saga puts one coordinator in charge. The orchestrator calls the order service, then payments, then inventory, and it remembers exactly which step the saga has reached. When a step fails, the orchestrator runs the compensations in reverse order, and it can retry a step that failed for a passing reason, like a brief network blip. The flow is easy to read and debug, but the orchestrator itself must be reliable — if it crashes, sagas in flight need to resume from where they stopped.',
+        'An orchestrated saga puts one coordinator in charge. The orchestrator calls the order service, then payments, then inventory, and it remembers exactly which step the saga has reached. When a step fails, the orchestrator runs the compensations in reverse order, and it can retry a step that failed for a passing reason, like a brief network blip. The flow is easy to read and debug, but the orchestrator itself must be reliable, if it crashes, sagas in flight need to resume from where they stopped.',
         [
           metric('Coordinator', '1'),
           metric('Steps tracked', '3'),
@@ -531,7 +531,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'One orchestrator calls each service in order and tracks progress',
           'On failure it runs compensations in reverse and can retry a step',
         ],
-        'If the orchestrator crashes, sagas in flight need to resume from where they stopped — so its own state must survive a restart.',
+        'If the orchestrator crashes, sagas in flight need to resume from where they stopped, so its own state must survive a restart.',
         'Orchestration trades a central coordinator for a readable flow.',
         {
           nodes: [
@@ -553,7 +553,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's6',
         'Retries must be safe: idempotency',
-        'Sagas only work if their steps are safe to retry. A payment step that runs twice must not charge the card twice, so every step carries an idempotency key — a unique id for that step — and the service ignores a repeat with the same key. Compensations need the same care: refunding twice is as bad as charging twice. Finally, remember that compensations are business decisions, not database rollbacks: a refunded order may still need an email, a restocked item, and a note on the customer\'s account.',
+        'Sagas only work if their steps are safe to retry. A payment step that runs twice must not charge the card twice, so every step carries an idempotency key, a unique id for that step, and the service ignores a repeat with the same key. Compensations need the same care: refunding twice is as bad as charging twice. Finally, remember that compensations are business decisions, not database rollbacks: a refunded order may still need an email, a restocked item, and a note on the customer\'s account.',
         [
           metric('Idempotency key per step', '1'),
           metric('Charges for one retry', '1'),
@@ -593,7 +593,7 @@ export const lessonsPartE: Record<string, Lesson> = {
     title: 'Eventual Consistency',
     durationMin: 12,
     difficulty: 'Advanced',
-    intro: 'When "eventually" is a promise you can keep — and when it is not.',
+    intro: 'When "eventually" is a promise you can keep, and when it is not.',
     objectives: [
       'Define strong consistency and eventual consistency in plain terms',
       'State the CAP theorem carefully: it is about network partitions',
@@ -616,7 +616,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'One database, one copy, one truth for every reader',
           'Every write must reach every copy before it is acknowledged',
         ],
-        'Strong consistency is easy with one database, because there is only one copy to update — with several copies, a slow one slows every write.',
+        'Strong consistency is easy with one database, because there is only one copy to update, with several copies, a slow one slows every write.',
         'Strong consistency means every reader sees the latest write.',
         {
           nodes: [
@@ -636,7 +636,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's2',
         'A partition forces a choice',
-        'The CAP theorem describes what happens when the network splits: the link between two data centers goes down, and each side can still serve its own users. In that moment a system cannot guarantee both consistency and availability: it must either refuse writes until the link returns, staying consistent but unavailable, or accept writes on both sides, staying available but letting the copies diverge. The theorem is about partitions, not everyday operation — when the network is healthy, a system can be both consistent and available.',
+        'The CAP theorem describes what happens when the network splits: the link between two data centers goes down, and each side can still serve its own users. In that moment a system cannot guarantee both consistency and availability: it must either refuse writes until the link returns, staying consistent but unavailable, or accept writes on both sides, staying available but letting the copies diverge. The theorem is about partitions, not everyday operation, when the network is healthy, a system can be both consistent and available.',
         [
           metric('Data centers', '2'),
           metric('Link between them', 'Down'),
@@ -646,11 +646,11 @@ export const lessonsPartE: Record<string, Lesson> = {
           'The network splits and each side keeps serving its own users',
           'The system must choose: refuse writes, or let the copies diverge',
         ],
-        'CAP is about partitions, not everyday operation — when the network is healthy, a system can be both consistent and available.',
+        'CAP is about partitions, not everyday operation, when the network is healthy, a system can be both consistent and available.',
         'During a partition, consistency and availability cannot both be guaranteed.',
         {
           nodes: [
-            node('client', 'client', 'Users', 20, 150, { status: 'healthy', sublabel: 'Both sides served' }),
+            node('client', 'user', 'Users', 20, 150, { status: 'healthy', sublabel: 'Both sides served' }),
             node('dc-a', 'db', 'Data Center A', 280, 40, { status: 'degraded', sublabel: 'Accepts writes' }),
             node('dc-b', 'db', 'Data Center B', 280, 240, { status: 'degraded', sublabel: 'Accepts writes' }),
           ],
@@ -667,7 +667,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's3',
         'Eventual consistency: converge later',
-        'Eventual consistency chooses availability: writes are accepted on one copy and spread to the others afterwards. For a short window the copies disagree — a new post is visible in one region and not yet in another — but if writes stop, the copies converge and agree. That window is usually milliseconds, and most users never notice it. The promise is real but limited: eventually means the copies will agree, not that any particular reader will see the newest value right now.',
+        'Eventual consistency chooses availability: writes are accepted on one copy and spread to the others afterwards. For a short window the copies disagree, a new post is visible in one region and not yet in another, but if writes stop, the copies converge and agree. That window is usually milliseconds, and most users never notice it. The promise is real but limited: eventually means the copies will agree, not that any particular reader will see the newest value right now.',
         [
           metric('Copies', '2+'),
           metric('Window of disagreement', 'Milliseconds'),
@@ -677,7 +677,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'Writes land on one copy and spread to the others afterwards',
           'Copies disagree briefly, then converge once writes stop',
         ],
-        'Eventually means the copies will agree — not that any particular reader will see the newest value right now.',
+        'Eventually means the copies will agree: not that any particular reader will see the newest value right now.',
         'Eventual consistency trades a short window of disagreement for availability.',
         {
           nodes: [
@@ -697,7 +697,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's4',
         'Session guarantees: hiding the strangeness',
-        'Raw eventual consistency can feel broken to one user, so systems offer session guarantees — promises that hold for a single user\'s session. Read-your-writes means a user always sees their own changes: after posting, their own feed shows the post, even if other users see it a moment later. Monotonic reads means a user never goes backwards: once they have seen version five of a page, they never see version four again. These small guarantees hide most of the strangeness of eventual consistency.',
+        'Raw eventual consistency can feel broken to one user, so systems offer session guarantees: promises that hold for a single user\'s session. Read-your-writes means a user always sees their own changes: after posting, their own feed shows the post, even if other users see it a moment later. Monotonic reads means a user never goes backwards: once they have seen version five of a page, they never see version four again. These small guarantees hide most of the strangeness of eventual consistency.',
         [
           metric('Read-your-writes', 'Guaranteed'),
           metric('Monotonic reads', 'Guaranteed'),
@@ -707,7 +707,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'Read-your-writes: a user always sees their own changes',
           'Monotonic reads: a user never sees an older version after a newer one',
         ],
-        'Session guarantees hold for a single user\'s session — they do not promise that two different users see the same thing at the same moment.',
+        'Session guarantees hold for a single user\'s session: they do not promise that two different users see the same thing at the same moment.',
         'Small per-user promises make eventual consistency feel solid.',
         {
           nodes: [
@@ -729,7 +729,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's5',
         'When eventual is not enough',
-        'Some data cannot wait for eventually. A bank balance, a seat on a flight, or the last item in stock must be right now, not after convergence — two people buying the last ticket cannot both succeed. For that data, use strong consistency: a single writer, a transaction, or a lock. The art is in splitting the system: strongly consistent where correctness is non-negotiable, eventually consistent where a short delay is harmless, like a like count or a comment feed.',
+        'Some data cannot wait for eventually. A bank balance, a seat on a flight, or the last item in stock must be right now, not after convergence: two people buying the last ticket cannot both succeed. For that data, use strong consistency: a single writer, a transaction, or a lock. The art is in splitting the system: strongly consistent where correctness is non-negotiable, eventually consistent where a short delay is harmless, like a like count or a comment feed.',
         [
           metric('Must be exact', 'Balance, seats, stock'),
           metric('Delay is harmless', 'Likes, comments'),
@@ -739,7 +739,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'Money, seats, and stock must be right now, not after convergence',
           'The system splits: strong where correctness is non-negotiable',
         ],
-        'Two people buying the last ticket cannot both succeed — that is the test for whether data needs strong consistency.',
+        'Two people buying the last ticket cannot both succeed, that is the test for whether data needs strong consistency.',
         'Use strong consistency where being wrong costs money; eventual where delay is harmless.',
         {
           nodes: [
@@ -760,7 +760,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Strong consistency promises every reader sees the latest write at once, and it is easy with one copy and expensive with many. During a network partition, the CAP theorem says a system cannot guarantee both consistency and availability: it must pick. Eventual consistency picks availability, accepts a short window of disagreement, and converges — with session guarantees like read-your-writes hiding most of the strangeness, and strong consistency reserved for data that must be right now. ' +
+      'Strong consistency promises every reader sees the latest write at once, and it is easy with one copy and expensive with many. During a network partition, the CAP theorem says a system cannot guarantee both consistency and availability: it must pick. Eventual consistency picks availability, accepts a short window of disagreement, and converges, with session guarantees like read-your-writes hiding most of the strangeness, and strong consistency reserved for data that must be right now. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['database-scaling'],
   },
@@ -771,7 +771,7 @@ export const lessonsPartE: Record<string, Lesson> = {
     title: 'Authentication and Authorization',
     durationMin: 12,
     difficulty: 'Intermediate',
-    intro: 'Proving identity, then proving permission — two different jobs.',
+    intro: 'Proving identity, then proving permission: two different jobs.',
     objectives: [
       'Tell authentication apart from authorization, in plain terms',
       'Explain how server-side sessions work and how they are revoked',
@@ -814,7 +814,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's2',
         'Sessions: the server remembers',
-        'The oldest pattern is the session. A user logs in, the server creates a session record — a random id tied to that user — stores it in its database, and hands the id back in a cookie. Every later request carries the cookie, and the server looks the session up. Logging out deletes the record, which ends the session everywhere at once. Sessions are simple and easy to revoke, but the server must store them, and a fleet of servers must share that store.',
+        'The oldest pattern is the session. A user logs in, the server creates a session record, a random id tied to that user, stores it in its database, and hands the id back in a cookie. Every later request carries the cookie, and the server looks the session up. Logging out deletes the record, which ends the session everywhere at once. Sessions are simple and easy to revoke, but the server must store them, and a fleet of servers must share that store.',
         [
           metric('Stored on', 'Server'),
           metric('Carried by client', 'Cookie'),
@@ -844,7 +844,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's3',
         'Tokens: the client carries proof',
-        'Tokens flip the model: instead of looking a session up, the server hands the client a signed token — commonly a JSON Web Token — that carries the user\'s id and expiry inside it. Any server can verify the signature without a database lookup, which is why tokens suit services spread across machines. The trade-off is revocation: a token stays valid until it expires, so tokens are kept short-lived, often minutes, and refreshed with a separate refresh token that the server can revoke.',
+        'Tokens flip the model: instead of looking a session up, the server hands the client a signed token, commonly a JSON Web Token, that carries the user\'s id and expiry inside it. Any server can verify the signature without a database lookup, which is why tokens suit services spread across machines. The trade-off is revocation: a token stays valid until it expires, so tokens are kept short-lived, often minutes, and refreshed with a separate refresh token that the server can revoke.',
         [
           metric('Stored on', 'Client'),
           metric('Server lookup per request', 'None'),
@@ -874,7 +874,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's4',
         'Logging in with another provider',
-        'OAuth 2.0 lets a user log in with an account they already have, without giving your app their password. The user is sent to the provider — say, their email or code-hosting account — approves access, and the provider sends your app a short-lived authorization code, which your server exchanges for tokens. OpenID Connect adds an identity layer on top: an ID token that says who the user is. Your app never sees the password, and the user can revoke access from the provider at any time.',
+        'OAuth 2.0 lets a user log in with an account they already have, without giving your app their password. The user is sent to the provider, say, their email or code-hosting account, approves access, and the provider sends your app a short-lived authorization code, which your server exchanges for tokens. OpenID Connect adds an identity layer on top: an ID token that says who the user is. Your app never sees the password, and the user can revoke access from the provider at any time.',
         [
           metric('Password your app sees', 'None'),
           metric('Authorization code lifetime', 'Minutes'),
@@ -905,7 +905,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       step(
         's5',
         'Who may do what: roles and attributes',
-        'Once identity is settled, authorization decides what each user may do. Role-based access control gives users roles — admin, editor, viewer — and each role carries a fixed set of permissions; it is simple, but roles multiply as products grow. Attribute-based access control decides from attributes instead: the user\'s department, the document\'s owner, the time of day. It is more flexible but harder to reason about. Either way, the rule is least privilege: give each user only the permissions their job needs.',
+        'Once identity is settled, authorization decides what each user may do. Role-based access control gives users roles, admin, editor, viewer, and each role carries a fixed set of permissions; it is simple, but roles multiply as products grow. Attribute-based access control decides from attributes instead: the user\'s department, the document\'s owner, the time of day. It is more flexible but harder to reason about. Either way, the rule is least privilege: give each user only the permissions their job needs.',
         [
           metric('Role-based', 'Admin, editor, viewer'),
           metric('Attribute-based', 'Department, owner, time'),
@@ -916,7 +916,7 @@ export const lessonsPartE: Record<string, Lesson> = {
           'Least privilege: only the permissions the job needs',
         ],
         'Roles are simple but multiply as products grow; attributes are more flexible but harder to reason about.',
-        'Authorization is decided per user, per action — never assumed.',
+        'Authorization is decided per user, per action: never assumed.',
         {
           nodes: [
             node('admin', 'user', 'Admin', 20, 40, { status: 'healthy', sublabel: 'Can delete' }),
@@ -936,7 +936,7 @@ export const lessonsPartE: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Authentication proves who you are; authorization proves what you may do — two different jobs, and a system must do both. Sessions store state on the server and revoke cleanly; signed tokens verify without a lookup but need short lifetimes and refresh tokens. OAuth 2.0 with OpenID Connect lets users sign in through a provider they trust, and roles or attributes then decide permissions under the rule of least privilege. ' +
+      'Authentication proves who you are; authorization proves what you may do: two different jobs, and a system must do both. Sessions store state on the server and revoke cleanly; signed tokens verify without a lookup but need short lifetimes and refresh tokens. OAuth 2.0 with OpenID Connect lets users sign in through a provider they trust, and roles or attributes then decide permissions under the rule of least privilege. ' +
       ILLUSTRATIVE,
   },
 };

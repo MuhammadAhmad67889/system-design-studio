@@ -10,7 +10,8 @@
  * numbers chosen to show a trend, not measurements from a real system.
  */
 
-import type { DiagramEdge, DiagramNode, Lesson, LessonStep, NodeKind, SimMetric } from '@/lib/types';
+import type { Lesson } from '@/lib/types';
+import { ILLUSTRATIVE, edge, metric, node, step } from '@/data/lesson-helpers';
 import { lessonsPartA } from '@/data/lessons-part-a';
 import { lessonsPartB } from '@/data/lessons-part-b';
 import { lessonsPartC } from '@/data/lessons-part-c';
@@ -18,41 +19,6 @@ import { lessonsPartD } from '@/data/lessons-part-d';
 import { lessonsPartE } from '@/data/lessons-part-e';
 import { lessonsPartF } from '@/data/lessons-part-f';
 import { lessonsPartG } from '@/data/lessons-part-g';
-
-function metric(label: string, value: string, unit?: string, tone?: SimMetric['tone']): SimMetric {
-  return { label, value, unit, tone };
-}
-
-function node(
-  id: string,
-  kind: NodeKind,
-  label: string,
-  x: number,
-  y: number,
-  extra?: Partial<DiagramNode>,
-): DiagramNode {
-  return { id, kind, label, x, y, ...extra };
-}
-
-function edge(from: string, to: string, label?: string, kind?: DiagramEdge['kind']): DiagramEdge {
-  return { from, to, label, kind };
-}
-
-function step(
-  id: string,
-  title: string,
-  explanation: string,
-  metrics: SimMetric[],
-  changed: string[],
-  goodToKnow: string,
-  takeaway: string,
-  diagram: LessonStep['diagram'],
-): LessonStep {
-  return { id, title, explanation, metrics, changed, goodToKnow, takeaway, diagram };
-}
-
-const ILLUSTRATIVE =
-  'All metric values in this lesson are illustrative — small, plausible numbers chosen to show how a system behaves, not measurements from a real deployment.';
 
 export const fullLessons: Record<string, Lesson> = {
   ...lessonsPartA,
@@ -82,7 +48,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's1',
         'It starts with a click',
-        'A user types an address or taps a link, and the browser takes over before anything has left the device. The browser checks its own cache and whether it already knows the server\'s address, then builds an HTTP request. Nothing has crossed the network yet — this first step is entirely local.',
+        'A user types an address or taps a link, and the browser takes over before anything has left the device. The browser checks its own cache and whether it already knows the server\'s address, then builds an HTTP request. Nothing has crossed the network yet: this first step is entirely local.',
         [
           metric('DNS lookup', '20', 'ms'),
           metric('Request size', '1.2', 'KB'),
@@ -109,7 +75,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's2',
         'DNS turns a name into an address',
-        'The browser knows the name example.com, but the network only understands IP addresses. It asks a DNS resolver, which answers with 203.0.113.10 — an address in a range reserved for documentation, used here as an example. The lookup takes about 20 ms on a first visit, and the answer is the key to everything that follows.',
+        'The browser knows the name example.com, but the network only understands IP addresses. It asks a DNS resolver, which answers with 203.0.113.10: an address in a range reserved for documentation, used here as an example. The lookup takes about 20 ms on a first visit, and the answer is the key to everything that follows.',
         [
           metric('DNS lookup', '20', 'ms'),
           metric('Address returned', '203.0.113.10'),
@@ -119,7 +85,7 @@ export const fullLessons: Record<string, Lesson> = {
           'Browser asks a DNS resolver for the IP address',
           'The name example.com resolves to 203.0.113.10',
         ],
-        'DNS answers are cached at several layers — the browser, the operating system, and the resolver — so repeat visits are usually faster.',
+        'DNS answers are cached at several layers, the browser, the operating system, and the resolver, so repeat visits are usually faster.',
         'DNS is the phone book of the internet: names in, addresses out.',
         {
           nodes: [
@@ -177,7 +143,7 @@ export const fullLessons: Record<string, Lesson> = {
           'Server reads the request and runs one database query',
           'The database returns the row the page needs',
         ],
-        'Most of the 45 ms is application logic — checking permissions, loading the right data, and building the response — not the database query itself.',
+        'Most of the 45 ms is application logic, checking permissions, loading the right data, and building the response, not the database query itself.',
         'The database is usually one hop inside the server’s work, not the whole job.',
         {
           nodes: [
@@ -197,7 +163,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's5',
         'The response travels back',
-        'The finished response — about 48 KB of HTML — travels back over the same encrypted connection. The transfer takes roughly 25 ms, bringing the round trip to 162 ms so far. The return journey counts toward latency just as much as the journey out, which is why a fast server on a slow network still feels slow.',
+        'The finished response, about 48 KB of HTML, travels back over the same encrypted connection. The transfer takes roughly 25 ms, bringing the round trip to 162 ms so far. The return journey counts toward latency just as much as the journey out, which is why a fast server on a slow network still feels slow.',
         [
           metric('Response size', '48', 'KB'),
           metric('Transfer time', '25', 'ms'),
@@ -208,7 +174,7 @@ export const fullLessons: Record<string, Lesson> = {
           'The response arrives 25 ms after it was sent',
         ],
         'A nearby CDN edge server can serve static parts of a response without the request ever reaching the origin server.',
-        'The return journey is part of latency too — a fast server with a slow network still feels slow.',
+        'The return journey is part of latency too: a fast server with a slow network still feels slow.',
         {
           nodes: [
             node('server', 'server', 'Server', 20, 150, { status: 'healthy' }),
@@ -224,7 +190,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's6',
         'The browser renders the page',
-        'The browser parses the HTML, applies the CSS, and runs the JavaScript, then paints the page. Rendering adds about 40 ms, so the page becomes interactive after 202 ms in total. Along the way the browser also fetches 14 extra resources — images, stylesheets, and scripts — each of which repeats parts of this same journey.',
+        'The browser parses the HTML, applies the CSS, and runs the JavaScript, then paints the page. Rendering adds about 40 ms, so the page becomes interactive after 202 ms in total. Along the way the browser also fetches 14 extra resources, images, stylesheets, and scripts, each of which repeats parts of this same journey.',
         [
           metric('Render time', '40', 'ms'),
           metric('Time to interactive', '202', 'ms'),
@@ -234,7 +200,7 @@ export const fullLessons: Record<string, Lesson> = {
           'Browser parses HTML, CSS, and JavaScript',
           'The page becomes interactive after 202 ms in total',
         ],
-        'Those 14 extra requests — images, stylesheets, scripts — each repeat parts of this journey, which is why pages fetch many resources in parallel.',
+        'Those 14 extra requests, images, stylesheets, scripts, each repeat parts of this journey, which is why pages fetch many resources in parallel.',
         'The journey ends when the user can see and use the page, not when the first byte arrives.',
         {
           nodes: [
@@ -249,7 +215,7 @@ export const fullLessons: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'A single request crosses five hops — user, browser, DNS, server, and database — and each hop adds time: about 20 ms for DNS, 60 ms for the handshake, 45 ms of server work, and 25 ms for the response to travel back, plus 40 ms to render. The total of roughly 200 ms is dominated by work that happens before and after the database, which is why speeding up the database alone rarely fixes a slow page. ' +
+      'A single request crosses five hops, user, browser, DNS, server, and database, and each hop adds time: about 20 ms for DNS, 60 ms for the handshake, 45 ms of server work, and 25 ms for the response to travel back, plus 40 ms to render. The total of roughly 200 ms is dominated by work that happens before and after the database, which is why speeding up the database alone rarely fixes a slow page. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['networking-fundamentals'],
   },
@@ -261,7 +227,7 @@ export const fullLessons: Record<string, Lesson> = {
     durationMin: 11,
     difficulty: 'Beginner',
     intro:
-      'Latency is how long one request takes; throughput is how many requests finish per second. They sound independent, but once a queue forms they pull on each other — and one small formula, Little’s Law, predicts exactly how.',
+      'Latency is how long one request takes; throughput is how many requests finish per second. They sound independent, but once a queue forms they pull on each other, and one small formula, Little’s Law, predicts exactly how.',
     objectives: [
       'Define latency and throughput in plain terms',
       'Use Little’s Law (L = λW) to estimate requests in a system',
@@ -285,7 +251,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's1',
         'Two numbers that describe speed',
-        'Latency measures one request: how long it takes from arrival to answer. Throughput measures the whole server: how many requests it finishes per second. A server can answer each request quickly yet still have low throughput, because throughput is capped by service time — a server that needs 100 ms per request can never finish more than 10 per second.',
+        'Latency measures one request: how long it takes from arrival to answer. Throughput measures the whole server: how many requests it finishes per second. A server can answer each request quickly yet still have low throughput, because throughput is capped by service time: a server that needs 100 ms per request can never finish more than 10 per second.',
         [
           metric('Service time', '100', 'ms'),
           metric('Max throughput', '10', 'req/s'),
@@ -315,7 +281,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's2',
         'Light load: everything feels fast',
-        'At 5 requests per second, the server is busy only half the time — utilization is 5 × 0.1 seconds, or 0.50. A new request almost always finds a free server, so the queue stays empty and latency stays near the 100 ms service time plus a little network time. This is the comfortable zone every system wants to live in.',
+        'At 5 requests per second, the server is busy only half the time: utilization is 5 × 0.1 seconds, or 0.50. A new request almost always finds a free server, so the queue stays empty and latency stays near the 100 ms service time plus a little network time. This is the comfortable zone every system wants to live in.',
         [
           metric('Arrival rate λ', '5', 'req/s'),
           metric('Utilization ρ', '0.50'),
@@ -345,7 +311,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's3',
         'Little’s Law: count what is inside',
-        'Little’s Law says the average number of requests inside a system equals the arrival rate times the average time each request spends inside: L = λW. Here 8 requests arrive per second and each spends 0.25 seconds inside, so on average 2 requests are in the system at any moment. The formula needs no detail about the server — only the rate in and the time spent — which is why it works for queues, databases, and whole services alike.',
+        'Little’s Law says the average number of requests inside a system equals the arrival rate times the average time each request spends inside: L = λW. Here 8 requests arrive per second and each spends 0.25 seconds inside, so on average 2 requests are in the system at any moment. The formula needs no detail about the server, only the rate in and the time spent, which is why it works for queues, databases, and whole services alike.',
         [
           metric('Arrival rate λ', '8', 'req/s'),
           metric('Time in system W', '0.25', 's'),
@@ -355,7 +321,7 @@ export const fullLessons: Record<string, Lesson> = {
           'Little’s Law introduced: L = λW',
           'Worked example: 8 × 0.25 = 2 requests in the system',
         ],
-        'Little’s Law holds for any stable system — a single server, a whole data center, even a checkout line — as long as arrivals and departures balance over time.',
+        'Little’s Law holds for any stable system, a single server, a whole data center, even a checkout line, as long as arrivals and departures balance over time.',
         'If you know the arrival rate and the time in system, you know how many requests are inside.',
         {
           nodes: [
@@ -375,7 +341,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's4',
         'Near saturation: latency climbs fast',
-        'At 9 requests per second, utilization reaches 9 × 0.1, or 0.90. The server is busy 90% of the time, so most arrivals find it occupied and wait. The queue holds about 4 requests and average latency quadruples to 400 ms — even though the arrival rate rose by only one request per second. Queueing delay grows steeply as utilization approaches 1.',
+        'At 9 requests per second, utilization reaches 9 × 0.1, or 0.90. The server is busy 90% of the time, so most arrivals find it occupied and wait. The queue holds about 4 requests and average latency quadruples to 400 ms, even though the arrival rate rose by only one request per second. Queueing delay grows steeply as utilization approaches 1.',
         [
           metric('Arrival rate λ', '9', 'req/s'),
           metric('Utilization ρ', '0.90', undefined, 'warn'),
@@ -387,7 +353,7 @@ export const fullLessons: Record<string, Lesson> = {
           'Utilization hits 90% and latency quadruples',
         ],
         'Queueing delay grows steeply as utilization approaches 1: the last 10% of capacity costs far more latency than the first 90%.',
-        'A server at 90% busy is not 10% slower — it is several times slower.',
+        'A server at 90% busy is not 10% slower: it is several times slower.',
         {
           nodes: [
             node('client', 'client', 'Clients', 20, 150, { status: 'healthy', sublabel: '9 req/s' }),
@@ -406,7 +372,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's5',
         'Overload: the queue never drains',
-        'At 12 requests per second, utilization is 12 × 0.1, or 1.20 — above 100%. The server finishes 10 per second while 12 arrive, so every second adds 2 requests to the queue. There is no steady state any more: latency passes 2,400 ms and keeps rising. The only fixes are shedding load, speeding up service, or adding capacity.',
+        'At 12 requests per second, utilization is 12 × 0.1, or 1.20, above 100%. The server finishes 10 per second while 12 arrive, so every second adds 2 requests to the queue. There is no steady state any more: latency passes 2,400 ms and keeps rising. The only fixes are shedding load, speeding up service, or adding capacity.',
         [
           metric('Arrival rate λ', '12', 'req/s'),
           metric('Utilization ρ', '1.20', undefined, 'bad'),
@@ -418,7 +384,7 @@ export const fullLessons: Record<string, Lesson> = {
           'The queue grows without bound and latency keeps rising',
         ],
         'Above 100% utilization there is no steady state: every second adds two requests to the queue, so the only fixes are shedding load, speeding up service, or adding capacity.',
-        'Past full utilization, latency does not level off — it grows forever.',
+        'Past full utilization, latency does not level off: it grows forever.',
         {
           nodes: [
             node('client', 'client', 'Clients', 20, 150, { status: 'healthy', sublabel: '12 req/s' }),
@@ -436,7 +402,7 @@ export const fullLessons: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Latency and throughput are linked by the queue between them. Little’s Law (L = λW) counts what is inside a system — with 8 requests arriving per second and 0.25 seconds spent inside, 2 requests are in the system on average — and utilization (λ × service time) tells you how close the server is to its ceiling. Latency stays flat below about 50% utilization, climbs steeply near 90%, and grows without bound past 100%. ' +
+      'Latency and throughput are linked by the queue between them. Little’s Law (L = λW) counts what is inside a system, with 8 requests arriving per second and 0.25 seconds spent inside, 2 requests are in the system on average, and utilization (λ × service time) tells you how close the server is to its ceiling. Latency stays flat below about 50% utilization, climbs steeply near 90%, and grows without bound past 100%. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['networking-fundamentals'],
   },
@@ -448,7 +414,7 @@ export const fullLessons: Record<string, Lesson> = {
     durationMin: 12,
     difficulty: 'Beginner',
     intro:
-      'When one server is not enough, you have two moves: buy a bigger machine or add more machines. Vertical scaling is simple and has a hard ceiling; horizontal scaling has no ceiling but needs a load balancer and stateless services — this lesson walks the exact moment one stops working and the other starts.',
+      'When one server is not enough, you have two moves: buy a bigger machine or add more machines. Vertical scaling is simple and has a hard ceiling; horizontal scaling has no ceiling but needs a load balancer and stateless services: this lesson walks the exact moment one stops working and the other starts.',
     objectives: [
       'Compare vertical and horizontal scaling',
       'Explain why a single server eventually becomes a bottleneck',
@@ -461,7 +427,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's1',
         'One server, light load',
-        'A single server handles the whole product: 100 requests per second at 35% CPU, answering in about 80 ms. Life is simple — one machine to deploy, one log to read, one thing to monitor. At this scale there is nothing to scale, and adding complexity would only slow the team down.',
+        'A single server handles the whole product: 100 requests per second at 35% CPU, answering in about 80 ms. Life is simple: one machine to deploy, one log to read, one thing to monitor. At this scale there is nothing to scale, and adding complexity would only slow the team down.',
         [
           metric('Servers', '1'),
           metric('Load', '100', 'req/s'),
@@ -492,7 +458,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's2',
         'Traffic grows and one server overloads',
-        'Traffic quadruples to 400 requests per second, but the server can only finish about 250 per second. CPU hits 98%, the queue grows, and average latency jumps to 900 ms. The server is not broken — it is simply being asked for more than it can do, and no amount of tuning changes the ceiling of one machine.',
+        'Traffic quadruples to 400 requests per second, but the server can only finish about 250 per second. CPU hits 98%, the queue grows, and average latency jumps to 900 ms. The server is not broken: it is simply being asked for more than it can do, and no amount of tuning changes the ceiling of one machine.',
         [
           metric('Servers', '1'),
           metric('Load', '400', 'req/s'),
@@ -508,7 +474,7 @@ export const fullLessons: Record<string, Lesson> = {
         {
           nodes: [
             node('user', 'user', 'Users', 20, 150, { status: 'healthy', sublabel: '400 req/s' }),
-            node('server', 'server', 'Server', 300, 150, { status: 'busy', sublabel: '98% CPU — overloaded' }),
+            node('server', 'server', 'Server', 300, 150, { status: 'busy', sublabel: '98% CPU, overloaded' }),
             node('db', 'db', 'Database', 520, 150, { status: 'healthy' }),
           ],
           edges: [
@@ -523,7 +489,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's3',
         'Vertical scaling: a bigger machine',
-        'The first fix is vertical scaling: replace the server with a larger machine — more CPU, more memory — that can handle 500 requests per second. Latency recovers to 120 ms and CPU drops to 80%. It works, and it works without changing a line of code. But the new machine is still one machine: there is a biggest size you can buy, and if it fails, everything fails.',
+        'The first fix is vertical scaling: replace the server with a larger machine, more CPU, more memory, that can handle 500 requests per second. Latency recovers to 120 ms and CPU drops to 80%. It works, and it works without changing a line of code. But the new machine is still one machine: there is a biggest size you can buy, and if it fails, everything fails.',
         [
           metric('Servers', '1 (larger)'),
           metric('Capacity', '500', 'req/s'),
@@ -534,7 +500,7 @@ export const fullLessons: Record<string, Lesson> = {
           'The server is replaced with a larger machine',
           'Capacity rises to 500 requests per second and latency recovers',
         ],
-        'Vertical scaling has a hard ceiling — there is a biggest machine you can buy — and the bigger machine is still a single point of failure.',
+        'Vertical scaling has a hard ceiling, there is a biggest machine you can buy, and the bigger machine is still a single point of failure.',
         'Bigger buys time, not a future.',
         {
           nodes: [
@@ -566,7 +532,7 @@ export const fullLessons: Record<string, Lesson> = {
           '400 requests per second split evenly, 200 per server',
         ],
         'The load balancer is the new front door: it needs its own redundancy, or it becomes the single point of failure it was meant to remove.',
-        'Two ordinary servers beat one heroic server — and either one can fail.',
+        'Two ordinary servers beat one heroic server, and either one can fail.',
         {
           nodes: [
             node('user', 'user', 'Users', 20, 150, { status: 'healthy', sublabel: '400 req/s' }),
@@ -587,7 +553,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's5',
         'Traffic grows again: add a third server',
-        'Traffic grows to 600 requests per second. Instead of buying a bigger machine, the team adds a third server behind the load balancer — no code changes, no downtime. Each server now handles 200 requests per second again and latency holds at 105 ms. This is the real advantage of horizontal scaling: capacity grows by adding machines, and there is no single biggest machine to run into.',
+        'Traffic grows to 600 requests per second. Instead of buying a bigger machine, the team adds a third server behind the load balancer: no code changes, no downtime. Each server now handles 200 requests per second again and latency holds at 105 ms. This is the real advantage of horizontal scaling: capacity grows by adding machines, and there is no single biggest machine to run into.',
         [
           metric('Servers', '3'),
           metric('Load', '600', 'req/s'),
@@ -634,14 +600,14 @@ export const fullLessons: Record<string, Lesson> = {
           'One server is removed and the remaining two absorb the load',
         ],
         'Removing servers when demand falls is as important as adding them: idle capacity is a bill, and auto scaling exists to do this without a human watching a dashboard at 3 a.m.',
-        'Scale out when load rises, scale in when it falls — capacity should follow demand.',
+        'Scale out when load rises, scale in when it falls: capacity should follow demand.',
         {
           nodes: [
             node('user', 'user', 'Users', 20, 150, { status: 'healthy', sublabel: '300 req/s' }),
             node('lb', 'lb', 'Load Balancer', 180, 150, { status: 'healthy', sublabel: 'Splits traffic' }),
             node('server-a', 'server', 'Server A', 380, 60, { status: 'healthy', sublabel: '150 req/s' }),
             node('server-b', 'server', 'Server B', 380, 240, { status: 'healthy', sublabel: '150 req/s' }),
-            node('server-c', 'server', 'Server C', 580, 150, { status: 'idle', sublabel: 'Removed' }),
+            node('server-c', 'server', 'Server C', 570, 150, { status: 'idle', sublabel: 'Removed' }),
           ],
           edges: [
             edge('user', 'lb', '300 req/s'),
@@ -655,7 +621,7 @@ export const fullLessons: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Vertical scaling buys a bigger machine: simple, no code changes, but capped by the largest machine you can buy and still a single point of failure. Horizontal scaling adds machines behind a load balancer: no ceiling, and any one server can fail, but it needs stateless services and a redundant load balancer. The lesson’s numbers tell the story — one server overloads at 400 requests per second, a bigger machine recovers to 120 ms, and two servers split the same load at 110 ms, with a third added at 600 and removed again when traffic falls to 300. ' +
+      'Vertical scaling buys a bigger machine: simple, no code changes, but capped by the largest machine you can buy and still a single point of failure. Horizontal scaling adds machines behind a load balancer: no ceiling, and any one server can fail, but it needs stateless services and a redundant load balancer. The lesson’s numbers tell the story: one server overloads at 400 requests per second, a bigger machine recovers to 120 ms, and two servers split the same load at 110 ms, with a third added at 600 and removed again when traffic falls to 300. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['networking-fundamentals', 'reliability-patterns'],
   },
@@ -667,7 +633,7 @@ export const fullLessons: Record<string, Lesson> = {
     durationMin: 12,
     difficulty: 'Intermediate',
     intro:
-      'Reads usually outnumber writes by a wide margin, so one database ends up doing two jobs: taking every write and answering every read. Replication splits the jobs — one primary takes writes, replicas answer reads — but the copies are never perfectly in sync, and that gap is the whole lesson.',
+      'Reads usually outnumber writes by a wide margin, so one database ends up doing two jobs: taking every write and answering every read. Replication splits the jobs, one primary takes writes, replicas answer reads, but the copies are never perfectly in sync, and that gap is the whole lesson.',
     objectives: [
       'Explain why reads and writes are split across database copies',
       'Trace a write from the primary to a replica',
@@ -680,7 +646,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's1',
         'One database does everything',
-        'A single database takes all 80 writes per second and answers all 800 reads per second. At 85% CPU it is coping, but only just — every new feature adds reads to the same machine that must also never lose a write. The database is doing two jobs with very different needs, and that is the problem replication solves.',
+        'A single database takes all 80 writes per second and answers all 800 reads per second. At 85% CPU it is coping, but only just: every new feature adds reads to the same machine that must also never lose a write. The database is doing two jobs with very different needs, and that is the problem replication solves.',
         [
           metric('Reads', '800', 'req/s'),
           metric('Writes', '80', 'req/s'),
@@ -711,7 +677,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's2',
         'A read replica joins',
-        'A second database is added as a read replica: it holds a copy of the same data, kept up to date by copying the primary’s write log. The primary’s CPU drops to 60% because it no longer answers every read, and total read capacity roughly doubles. The replica trails the primary by about 40 ms — that trailing gap has a name, replication lag, and it matters.',
+        'A second database is added as a read replica: it holds a copy of the same data, kept up to date by copying the primary’s write log. The primary’s CPU drops to 60% because it no longer answers every read, and total read capacity roughly doubles. The replica trails the primary by about 40 ms, that trailing gap has a name, replication lag, and it matters.',
         [
           metric('Databases', '2'),
           metric('Primary CPU', '60', '%', 'good'),
@@ -775,7 +741,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's4',
         'The read path: spread the load',
-        'Reads are a different story: they can be answered by either copy, so the application spreads them. Of 800 reads per second, about 600 now land on the replica and 200 stay on the primary, and average read latency improves to 12 ms. The replica finally earns its keep — by answering reads the primary never has to see.',
+        'Reads are a different story: they can be answered by either copy, so the application spreads them. Of 800 reads per second, about 600 now land on the replica and 200 stay on the primary, and average read latency improves to 12 ms. The replica finally earns its keep, by answering reads the primary never has to see.',
         [
           metric('Reads', '800', 'req/s'),
           metric('Reads on replica', '600', 'req/s'),
@@ -785,7 +751,7 @@ export const fullLessons: Record<string, Lesson> = {
           'Reads are spread across the primary and the replica',
           '600 of 800 reads per second now land on the replica',
         ],
-        'Reads that must see the very latest write — like reading your own post right after publishing — are still sent to the primary, a trick called read-your-writes.',
+        'Reads that must see the very latest write, like reading your own post right after publishing, are still sent to the primary, a trick called read-your-writes.',
         'Replicas earn their keep by answering reads.',
         {
           nodes: [
@@ -807,7 +773,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's5',
         'Replication lag: the copy is behind',
-        'A traffic spike pushes replication lag from 40 ms to 250 ms. The replica is still correct — it just holds data from a quarter of a second ago. A user who edits a post and immediately reloads may see the old version, because the read landed on a replica that has not caught up yet. Lag is usually invisible, but it is always there, waiting for a bad day.',
+        'A traffic spike pushes replication lag from 40 ms to 250 ms. The replica is still correct: it just holds data from a quarter of a second ago. A user who edits a post and immediately reloads may see the old version, because the read landed on a replica that has not caught up yet. Lag is usually invisible, but it is always there, waiting for a bad day.',
         [
           metric('Replication lag', '250', 'ms', 'warn'),
           metric('Stale-read chance', 'Low'),
@@ -817,7 +783,7 @@ export const fullLessons: Record<string, Lesson> = {
           'A traffic spike pushes replication lag from 40 ms to 250 ms',
           'A read in that window can return data from before the latest write',
         ],
-        'Lag is usually milliseconds and invisible, but a slow replica or a burst of writes can stretch it to seconds — monitor it like any other health signal.',
+        'Lag is usually milliseconds and invisible, but a slow replica or a burst of writes can stretch it to seconds: monitor it like any other health signal.',
         'A replica answers from the past; the question is how far in the past.',
         {
           nodes: [
@@ -838,7 +804,7 @@ export const fullLessons: Record<string, Lesson> = {
       step(
         's6',
         'Failover and the consistency trade-off',
-        'Then the primary fails. The replica is promoted to primary, writes pause for about 30 seconds, and service is restored — but the replica was 250 ms behind, so the last quarter-second of writes may be lost forever. Promoting a lagging replica trades consistency for availability: the system stays up, but a few very recent writes may never come back.',
+        'Then the primary fails. The replica is promoted to primary, writes pause for about 30 seconds, and service is restored, but the replica was 250 ms behind, so the last quarter-second of writes may be lost forever. Promoting a lagging replica trades consistency for availability: the system stays up, but a few very recent writes may never come back.',
         [
           metric('Failover time', '~30', 's'),
           metric('Data loss risk', 'Last ~250 ms of writes', undefined, 'warn'),
@@ -868,7 +834,7 @@ export const fullLessons: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Replication splits one database’s two jobs: the primary takes all writes, replicas answer most reads, and read capacity grows with every replica added. The price is replication lag — copies trail the primary by milliseconds, sometimes more — so a read can return stale data, and a failover can lose the most recent writes. Synchronous replication closes the lag but slows every write; asynchronous replication keeps writes fast and accepts the gap. ' +
+      'Replication splits one database’s two jobs: the primary takes all writes, replicas answer most reads, and read capacity grows with every replica added. The price is replication lag, copies trail the primary by milliseconds, sometimes more, so a read can return stale data, and a failover can lose the most recent writes. Synchronous replication closes the lag but slows every write; asynchronous replication keeps writes fast and accepts the gap. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['database-scaling', 'reliability-patterns'],
     relatedCaseStudies: ['url-shortener'],

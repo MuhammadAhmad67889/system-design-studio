@@ -22,7 +22,7 @@ export const lessonsPartB: Record<string, Lesson> = {
     durationMin: 12,
     difficulty: 'Beginner',
     intro:
-      'Tables and joins versus documents and keys — pick by access pattern, not fashion.',
+      'Tables and joins versus documents and keys: pick by access pattern, not fashion.',
     objectives: [
       'Explain the difference between relational tables and NoSQL data models',
       'Describe when joins and transactions make SQL the right choice',
@@ -34,11 +34,11 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's1',
         'Two families, one question',
-        'Every database question starts with the same question: how will you read and write the data? SQL databases store data in tables with fixed columns and relate rows with joins. NoSQL databases store data as documents, key-value pairs, wide columns, or graphs, with no single fixed shape. Neither family is better in general. The right choice follows the access pattern — the queries you will actually run.',
+        'Every database question starts with the same question: how will you read and write the data? SQL databases store data in tables with fixed columns and relate rows with joins. NoSQL databases store data as documents, key-value pairs, wide columns, or graphs, with no single fixed shape. Neither family is better in general. The right choice follows the access pattern: the queries you will actually run.',
         [
-          metric('Data models', '2', 'families'),
+          metric('Data models', '2 families'),
           metric('SQL shape', 'Tables'),
-          metric('NoSQL shapes', '4', 'common'),
+          metric('NoSQL shapes', '4'),
         ],
         [
           'Data is split into two families: SQL tables and NoSQL models',
@@ -68,7 +68,7 @@ export const lessonsPartB: Record<string, Lesson> = {
         [
           metric('Tables in example', '2'),
           metric('Join result', '1', 'order'),
-          metric('Writes in transaction', '2', 'or none'),
+          metric('Writes in transaction', '2 or none'),
         ],
         [
           'Orders and order items live in separate tables',
@@ -94,7 +94,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's3',
         'NoSQL: documents and keys',
-        'In a document database, one order can hold its items inside the document itself — no join needed to read it back. A key-value store is simpler still: give it a key, get back a value, in about a millisecond. The trade is flexibility against guarantees. Changing a field does not need a migration, but the database will not stop you storing two different shapes for the same thing.',
+        'In a document database, one order can hold its items inside the document itself: no join needed to read it back. A key-value store is simpler still: give it a key, get back a value, in about a millisecond. The trade is flexibility against guarantees. Changing a field does not need a migration, but the database will not stop you storing two different shapes for the same thing.',
         [
           metric('Reads to load order', '1'),
           metric('Key lookup', '~1', 'ms'),
@@ -124,7 +124,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's4',
         'The same app, two shapes',
-        'Take a user profile with a name, settings, and a list of recent orders. In SQL, that is three tables and two joins. In a document store, it is one document fetched in a single read. But ask a different question — total revenue by product category last month — and SQL wins easily, because the data is already normalised and the database can aggregate it. The same app can favour both models for different questions.',
+        'Take a user profile with a name, settings, and a list of recent orders. In SQL, that is three tables and two joins. In a document store, it is one document fetched in a single read. But ask a different question, total revenue by product category last month, and SQL wins easily, because the data is already normalised and the database can aggregate it. The same app can favour both models for different questions.',
         [
           metric('Profile read (SQL)', '3', 'tables'),
           metric('Profile read (doc)', '1', 'document'),
@@ -164,7 +164,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'The decision rule is the query list, not the database brand',
           'One system can use SQL for money and NoSQL for sessions',
         ],
-        'Using two databases is called polyglot persistence — and it means two things to operate, back up, and monitor.',
+        'Using two databases is called polyglot persistence, and it means two things to operate, back up, and monitor.',
         'List the queries first; the database follows.',
         {
           nodes: [
@@ -183,7 +183,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'SQL stores data in tables, joins related rows, and guarantees that related writes land together — the right fit when data is related and correctness matters. NoSQL stores documents, keys, or graphs, reads whole records in one lookup, and tolerates changing shapes — the right fit for key lookups and self-contained records. The choice follows the access pattern, and many systems honestly use both. ' +
+      'SQL stores data in tables, joins related rows, and guarantees that related writes land together: the right fit when data is related and correctness matters. NoSQL stores documents, keys, or graphs, reads whole records in one lookup, and tolerates changing shapes: the right fit for key lookups and self-contained records. The choice follows the access pattern, and many systems honestly use both. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['database-scaling'],
   },
@@ -207,7 +207,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's1',
         'Without an index: read everything',
-        'A users table holds one million rows, and a query asks for the user with email ada@example.com. Without an index, the database has no shortcut: it reads every row, checks the email column, and throws away the 999,999 rows that do not match. The scan takes about 400 ms — not because the database is slow, but because it did a million small checks to find one row.',
+        'A users table holds one million rows, and a query asks for the user with email ada@example.com. Without an index, the database has no shortcut: it reads every row, checks the email column, and throws away the 999,999 rows that do not match. The scan takes about 400 ms: not because the database is slow, but because it did a million small checks to find one row.',
         [
           metric('Rows in table', '1,000,000'),
           metric('Rows checked', '1,000,000'),
@@ -217,7 +217,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'A lookup by email with no index reads every row',
           'One matching row is found after a million checks',
         ],
-        'A full scan is not always bad — a report that genuinely needs every row has nothing better to do.',
+        'A full scan is not always bad: a report that genuinely needs every row has nothing better to do.',
         'No index means no shortcut: the database reads everything.',
         {
           nodes: [
@@ -237,7 +237,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's2',
         'An index is a sorted shortcut',
-        'An index on email is a separate sorted structure — usually a B-tree — that maps each email to the row that holds it. The database walks the tree, following a handful of branches, and lands on the row in about 20 levels of decisions instead of a million checks. The query now takes about 2 ms. The table did not change; the database simply gained a way to find things.',
+        'An index on email is a separate sorted structure, usually a B-tree, that maps each email to the row that holds it. The database walks the tree, following a handful of branches, and lands on the row in about 20 levels of decisions instead of a million checks. The query now takes about 2 ms. The table did not change; the database simply gained a way to find things.',
         [
           metric('Rows checked', '~20'),
           metric('Query time', '2', 'ms', 'good'),
@@ -267,7 +267,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's3',
         'Index the column the query filters on',
-        'An index only helps the queries that use its column. A query filtering on country gains nothing from an email index, and a query filtering on both email and status benefits most from a composite index on (email, status) — the database narrows by email first, then by status. The rule is simple: look at the WHERE clause, and index the columns it actually filters or sorts by.',
+        'An index only helps the queries that use its column. A query filtering on country gains nothing from an email index, and a query filtering on both email and status benefits most from a composite index on (email, status): the database narrows by email first, then by status. The rule is simple: look at the WHERE clause, and index the columns it actually filters or sorts by.',
         [
           metric('Query filters', 'email + status'),
           metric('Best index', '(email, status)'),
@@ -297,7 +297,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's4',
         'Every index taxes every write',
-        'Indexes are not free. Each insert must now update the table and every index on it, so a table with five indexes does six writes for one new row. An update that changes an indexed email must move the entry in the tree. If writes take 4 ms with no indexes and 12 ms with five, that is the price of fast reads — and on a write-heavy table, it can be too high.',
+        'Indexes are not free. Each insert must now update the table and every index on it, so a table with five indexes does six writes for one new row. An update that changes an indexed email must move the entry in the tree. If writes take 4 ms with no indexes and 12 ms with five, that is the price of fast reads, and on a write-heavy table, it can be too high.',
         [
           metric('Indexes on table', '5'),
           metric('Write time (no index)', '4', 'ms'),
@@ -327,7 +327,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's5',
         'When an index does not help',
-        'Some queries ignore indexes no matter how many you add. A filter on a low-cardinality column — say, a boolean is_active that is true for 95% of rows — still matches nearly everything, so the database scans anyway. A function on the column, like LOWER(email), cannot use a plain email index either. And a query returning half the table is faster as a scan than as a million index hops.',
+        'Some queries ignore indexes no matter how many you add. A filter on a low-cardinality column, say, a boolean is_active that is true for 95% of rows, still matches nearly everything, so the database scans anyway. A function on the column, like LOWER(email), cannot use a plain email index either. And a query returning half the table is faster as a scan than as a million index hops.',
         [
           metric('Rows matching filter', '95', '%'),
           metric('Index used', 'No'),
@@ -337,7 +337,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'A filter matching 95% of rows gets no benefit from an index',
           'A function on the column defeats the index',
         ],
-        'Most databases can explain a query plan — read it before adding an index, and again after.',
+        'Most databases can explain a query plan: read it before adding an index, and again after.',
         'An index only helps when it narrows the search a lot.',
         {
           nodes: [
@@ -355,7 +355,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Without an index, a lookup scans every row — one million checks and about 400 ms to find one user. An index is a sorted B-tree that maps a value to its row, so the same lookup checks about twenty entries and takes about 2 ms. But every index taxes every write, and an index only helps when it narrows the search sharply. Index the columns the WHERE clause really filters on, and no more. ' +
+      'Without an index, a lookup scans every row: one million checks and about 400 ms to find one user. An index is a sorted B-tree that maps a value to its row, so the same lookup checks about twenty entries and takes about 2 ms. But every index taxes every write, and an index only helps when it narrows the search sharply. Index the columns the WHERE clause really filters on, and no more. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['database-scaling'],
   },
@@ -367,7 +367,7 @@ export const lessonsPartB: Record<string, Lesson> = {
     durationMin: 13,
     difficulty: 'Advanced',
     intro:
-      'Splitting one table across many machines — and the queries that get harder.',
+      'Splitting one table across many machines, and the queries that get harder.',
     objectives: [
       'Explain why one database server eventually runs out of room',
       'Describe how a shard key decides which shard holds a row',
@@ -387,9 +387,9 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's1',
         'One database runs out of room',
-        'A users table grows to 800 million rows and the database server holds 500 GB of data on a machine with 256 GB of memory. Most reads now hit disk instead of memory, and latency climbs from 5 ms to 90 ms. Vertical scaling helped once — a bigger machine — but there is no machine big enough for the next tenfold growth. The data has to be split across machines.',
+        'A users table grows to 800 million rows and the database server holds 500 GB of data on a machine with 256 GB of memory. Most reads now hit disk instead of memory, and latency climbs from 5 ms to 90 ms. Vertical scaling helped once, a bigger machine, but there is no machine big enough for the next tenfold growth. The data has to be split across machines.',
         [
-          metric('Rows', '800', 'million'),
+          metric('Rows', '800 million'),
           metric('Data size', '500', 'GB'),
           metric('Read latency', '90', 'ms', 'bad'),
         ],
@@ -416,17 +416,17 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's2',
         'Split by a shard key',
-        'Sharding splits one logical table into shards — separate databases that each hold a slice of the rows. The shard key decides the slice: here user_id, hashed and taken modulo 4, so each of four shards holds roughly a quarter of the users. The same user always lands on the same shard, which is what makes a single-user lookup possible without asking all four.',
+        'Sharding splits one logical table into shards: separate databases that each hold a slice of the rows. The shard key decides the slice: here user_id, hashed and taken modulo 4, so each of four shards holds roughly a quarter of the users. The same user always lands on the same shard, which is what makes a single-user lookup possible without asking all four.',
         [
           metric('Shards', '4'),
-          metric('Rows per shard', '200', 'million'),
+          metric('Rows per shard', '200 million'),
           metric('Shard key', 'user_id'),
         ],
         [
           'The users table is split into four shards by user_id',
           'Each shard holds about 200 million rows',
         ],
-        'A good shard key spreads rows evenly and appears in most queries — user_id does both for a user-centred product.',
+        'A good shard key spreads rows evenly and appears in most queries: user_id does both for a user-centred product.',
         'The shard key decides where every row lives.',
         {
           nodes: [
@@ -448,17 +448,17 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's3',
         'A single-row query finds its shard',
-        'A request for user 482,110 arrives. The application hashes the id, computes 482,110 mod 4 — in this worked example the hash lands on shard 2 — and sends the query to that shard only. The shard holds 200 million rows instead of 800 million, so the lookup takes about 6 ms. Routing by shard key is the whole payoff of sharding: one query, one machine.',
+        'A request for user 482,110 arrives. The application hashes the id, computes 482,110 mod 4, in this worked example the hash lands on shard 2, and sends the query to that shard only. The shard holds 200 million rows instead of 800 million, so the lookup takes about 6 ms. Routing by shard key is the whole payoff of sharding: one query, one machine.',
         [
-          metric('Shards queried', '1', 'of 4'),
-          metric('Rows searched', '200', 'million'),
+          metric('Shards queried', '1 of 4'),
+          metric('Rows searched', '200 million'),
           metric('Query time', '6', 'ms', 'good'),
         ],
         [
           'The query is routed to shard 2 only',
           'Latency recovers to about 6 ms on a smaller dataset',
         ],
-        'The routing logic usually lives in the application or a proxy — the database itself does not know about the other shards.',
+        'The routing logic usually lives in the application or a proxy: the database itself does not know about the other shards.',
         'A query that carries the shard key touches one machine.',
         {
           nodes: [
@@ -479,9 +479,9 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's4',
         'Cross-shard queries get expensive',
-        'Now ask for all users in a city, or the total number of orders this month. City and date are not the shard key, so no single shard can answer: the query must run on all four shards and the results must be merged. That scatter-gather takes about 180 ms, four times the work, and a join across two sharded tables is worse — the database cannot join rows that live on different machines.',
+        'Now ask for all users in a city, or the total number of orders this month. City and date are not the shard key, so no single shard can answer: the query must run on all four shards and the results must be merged. That scatter-gather takes about 180 ms, four times the work, and a join across two sharded tables is worse: the database cannot join rows that live on different machines.',
         [
-          metric('Shards queried', '4', 'of 4'),
+          metric('Shards queried', '4 of 4'),
           metric('Query time', '180', 'ms', 'warn'),
           metric('Cross-shard join', 'Not supported'),
         ],
@@ -511,7 +511,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's5',
         'A hot shard breaks the balance',
-        'Sharding assumes traffic spreads evenly, and a celebrity account breaks that assumption. One user_id receives 40% of all reads, so its shard runs at 95% CPU while the others sit at 30%. Adding more shards does not help — the hot key still lands on one machine. The fixes are to split the hot key further, cache its data, or choose a shard key that spreads the load.',
+        'Sharding assumes traffic spreads evenly, and a celebrity account breaks that assumption. One user_id receives 40% of all reads, so its shard runs at 95% CPU while the others sit at 30%. Adding more shards does not help: the hot key still lands on one machine. The fixes are to split the hot key further, cache its data, or choose a shard key that spreads the load.',
         [
           metric('Hot shard CPU', '95', '%', 'bad'),
           metric('Other shards CPU', '30', '%'),
@@ -521,7 +521,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'One popular user draws 40% of all reads to a single shard',
           'That shard hits 95% CPU while the others idle at 30%',
         ],
-        'Hot keys are usually people, places, or events — anything the whole world looks at at once.',
+        'Hot keys are usually people, places, or events: anything the whole world looks at at once.',
         'Even shards mean nothing if the traffic is not even.',
         {
           nodes: [
@@ -543,11 +543,11 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's6',
         'Resharding: splitting again',
-        'Eventually even the shards fill up, and the team splits four shards into eight. Every row must be re-hashed and moved, which takes hours and must happen without losing a write or serving a stale read. Many teams avoid the pain with consistent hashing or by doubling shard counts, but resharding is never free — it is the tax sharding charges for growing.',
+        'Eventually even the shards fill up, and the team splits four shards into eight. Every row must be re-hashed and moved, which takes hours and must happen without losing a write or serving a stale read. Many teams avoid the pain with consistent hashing or by doubling shard counts, but resharding is never free: it is the tax sharding charges for growing.',
         [
           metric('Shards', '4 → 8'),
-          metric('Rows moved', '400', 'million'),
-          metric('Downtime', '0', 'planned'),
+          metric('Rows moved', '400 million'),
+          metric('Downtime', '0'),
         ],
         [
           'Four shards are split into eight',
@@ -574,7 +574,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Sharding splits one table across many machines by a shard key, usually hash(key) mod N, so a query carrying the key touches one shard and answers in about 6 ms instead of 90. The price is steep: queries without the key must visit every shard, cross-shard joins are not practical, a hot key can overload one shard while others idle, and growing means resharding — moving rows without downtime. ' +
+      'Sharding splits one table across many machines by a shard key, usually hash(key) mod N, so a query carrying the key touches one shard and answers in about 6 ms instead of 90. The price is steep: queries without the key must visit every shard, cross-shard joins are not practical, a hot key can overload one shard while others idle, and growing means resharding: moving rows without downtime. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['database-scaling'],
   },
@@ -606,17 +606,17 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's1',
         'One table, many partitions',
-        'Partitioning divides one table into smaller pieces called partitions, each holding a slice of the rows — by date, by region, or by a hash. The table still looks like one table to the application: the database decides which partition a row belongs to. Partitions can live on one machine or many, which is the difference from sharding: sharding always spreads across machines, partitioning is about organising the data.',
+        'Partitioning divides one table into smaller pieces called partitions, each holding a slice of the rows, by date, by region, or by a hash. The table still looks like one table to the application: the database decides which partition a row belongs to. Partitions can live on one machine or many, which is the difference from sharding: sharding always spreads across machines, partitioning is about organising the data.',
         [
           metric('Partitions', '4'),
-          metric('Rows per partition', '250', 'million'),
+          metric('Rows per partition', '250 million'),
           metric('Tables seen by app', '1'),
         ],
         [
           'One logical table is divided into four partitions',
           'The application still queries a single table',
         ],
-        'A partition can be dropped, archived, or backed up on its own — deleting old data becomes a fast operation instead of a slow delete.',
+        'A partition can be dropped, archived, or backed up on its own: deleting old data becomes a fast operation instead of a slow delete.',
         'Partitioning organises a table; sharding distributes it.',
         {
           nodes: [
@@ -636,10 +636,10 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's2',
         'Range partitioning: slices by value',
-        'Range partitioning slices by a value range — orders from January in one partition, February in the next, and so on. A query for March reads only the March partition, about 80 million rows instead of a billion, and finishes in about 8 ms. Range partitioning fits time-ordered data beautifully, and old partitions can be archived or dropped whole when they age out.',
+        'Range partitioning slices by a value range: orders from January in one partition, February in the next, and so on. A query for March reads only the March partition, about 80 million rows instead of a billion, and finishes in about 8 ms. Range partitioning fits time-ordered data beautifully, and old partitions can be archived or dropped whole when they age out.',
         [
           metric('Partitions', '12', 'months'),
-          metric('Rows read (March)', '80', 'million'),
+          metric('Rows read (March)', '80 million'),
           metric('Query time', '8', 'ms', 'good'),
         ],
         [
@@ -669,7 +669,7 @@ export const lessonsPartB: Record<string, Lesson> = {
         'Hash partitioning runs the partition key through a hash and takes the remainder modulo the partition count, so rows spread evenly with no thought about ranges. With four partitions, each holds about a quarter of a billion rows. The spread is the strength and the weakness: a query for one customer id lands on exactly one partition, but a query by date must check all four, because the hash destroyed the ordering.',
         [
           metric('Partitions', '4'),
-          metric('Rows per partition', '250', 'million'),
+          metric('Rows per partition', '250 million'),
           metric('Single-key query', '1', 'partition'),
         ],
         [
@@ -698,7 +698,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's4',
         'List partitioning: named buckets',
-        'List partitioning assigns rows to named buckets: orders from Europe in one partition, Asia in another, the Americas in a third. A query for European orders reads one partition, and a new region is added by creating a partition, not by rebuilding the table. The risk is a bucket that outgrows the others — if Europe holds 60% of orders, its partition carries 60% of the load.',
+        'List partitioning assigns rows to named buckets: orders from Europe in one partition, Asia in another, the Americas in a third. A query for European orders reads one partition, and a new region is added by creating a partition, not by rebuilding the table. The risk is a bucket that outgrows the others, if Europe holds 60% of orders, its partition carries 60% of the load.',
         [
           metric('Partitions', '3', 'regions'),
           metric('Europe share', '60', '%', 'warn'),
@@ -708,7 +708,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'Orders are bucketed by region into three partitions',
           'Europe holds 60% of orders, so its partition is the biggest',
         ],
-        'List partitioning suits a small, stable set of values — regions, plan tiers, or categories.',
+        'List partitioning suits a small, stable set of values: regions, plan tiers, or categories.',
         'Named buckets are simple until one bucket outgrows the rest.',
         {
           nodes: [
@@ -728,9 +728,9 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's5',
         'Pruning, hot partitions, and choosing',
-        'The win of partitioning is pruning: the database skips partitions the query cannot need, so a March query never touches January. The failure mode is a hot partition — this month’s range, or one giant region — taking most of the traffic while the rest idle. Choose the key from the queries: range for time, hash for even spread by id, list for a few known values. And check the key appears in the queries that matter, or pruning never happens.',
+        'The win of partitioning is pruning: the database skips partitions the query cannot need, so a March query never touches January. The failure mode is a hot partition, this month’s range, or one giant region, taking most of the traffic while the rest idle. Choose the key from the queries: range for time, hash for even spread by id, list for a few known values. And check the key appears in the queries that matter, or pruning never happens.',
         [
-          metric('Partitions skipped', '11', 'of 12'),
+          metric('Partitions skipped', '11 of 12'),
           metric('Hot partition load', '70', '%', 'warn'),
           metric('Rule', 'Key in query'),
         ],
@@ -757,7 +757,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Partitioning divides one table into slices the database routes for you. Range partitioning slices by an ordered value like month, so a March query reads only March; hash partitioning spreads rows evenly by hash(key) mod N, so one key lands on one partition but ordering is lost; list partitioning uses named buckets like regions. The win is pruning — skipping partitions a query cannot need — and the failure is a hot partition carrying most of the load. ' +
+      'Partitioning divides one table into slices the database routes for you. Range partitioning slices by an ordered value like month, so a March query reads only March; hash partitioning spreads rows evenly by hash(key) mod N, so one key lands on one partition but ordering is lost; list partitioning uses named buckets like regions. The win is pruning, skipping partitions a query cannot need, and the failure is a hot partition carrying most of the load. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['database-scaling'],
   },
@@ -781,7 +781,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's1',
         'The same question, asked a thousand times',
-        'A product page is requested 1,000 times per minute, and every request runs the same database query: the same product, the same price, the same description. The database answers in 40 ms each time, doing identical work for an identical answer. The data barely changes — the price moves once a day — yet the system pays the full database cost on every single request.',
+        'A product page is requested 1,000 times per minute, and every request runs the same database query: the same product, the same price, the same description. The database answers in 40 ms each time, doing identical work for an identical answer. The data barely changes, the price moves once a day, yet the system pays the full database cost on every single request.',
         [
           metric('Requests', '1,000', 'per min'),
           metric('Database time', '40', 'ms'),
@@ -811,7 +811,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's2',
         'A cache hit: the fast path',
-        'A cache is a small, fast store — usually in memory — that keeps copies of recent answers. The first request still hits the database, but its answer is saved under a key like product:42. The next 999 requests find that key in the cache and get the answer in about 2 ms, without touching the database at all. That is a cache hit, and it is the whole point.',
+        'A cache is a small, fast store, usually in memory, that keeps copies of recent answers. The first request still hits the database, but its answer is saved under a key like product:42. The next 999 requests find that key in the cache and get the answer in about 2 ms, without touching the database at all. That is a cache hit, and it is the whole point.',
         [
           metric('Cache hit time', '2', 'ms', 'good'),
           metric('Database time', '40', 'ms'),
@@ -821,7 +821,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'The first answer is saved in the cache under product:42',
           'The next 999 requests are answered from the cache in 2 ms',
         ],
-        'Caches are usually in-memory stores, which is why they are fast — and why they hold far less than a database.',
+        'Caches are usually in-memory stores, which is why they are fast, and why they hold far less than a database.',
         'A hit answers from memory; the database never hears about it.',
         {
           nodes: [
@@ -842,10 +842,10 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's3',
         'A cache miss: pay once, save the answer',
-        'When the key is not in the cache, that is a miss. The application falls through to the database, waits the usual 40 ms, and then — this is the important part — writes the answer into the cache before replying. The next request for the same key will hit. This read-then-fill pattern is called cache-aside, and it is the most common caching pattern in real systems.',
+        'When the key is not in the cache, that is a miss. The application falls through to the database, waits the usual 40 ms, and then, this is the important part, writes the answer into the cache before replying. The next request for the same key will hit. This read-then-fill pattern is called cache-aside, and it is the most common caching pattern in real systems.',
         [
           metric('Cache miss time', '40', 'ms'),
-          metric('Cache fill', 'After', '1st read'),
+          metric('Cache fill', 'After 1st read'),
           metric('Next request', '2', 'ms', 'good'),
         ],
         [
@@ -873,7 +873,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's4',
         'Every entry needs an expiry',
-        'Cached answers go stale: the price changes, but the cache still holds yesterday’s price. The simplest guard is a TTL — time to live — after which the entry expires and the next request refills it from the database. A 5-minute TTL means the worst staleness is five minutes, and the database sees at most one refill per key every five minutes. Short TTLs are fresher; long TTLs protect the database more.',
+        'Cached answers go stale: the price changes, but the cache still holds yesterday’s price. The simplest guard is a TTL, time to live, after which the entry expires and the next request refills it from the database. A 5-minute TTL means the worst staleness is five minutes, and the database sees at most one refill per key every five minutes. Short TTLs are fresher; long TTLs protect the database more.',
         [
           metric('TTL', '5', 'min'),
           metric('Worst staleness', '5', 'min'),
@@ -935,7 +935,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's6',
         'What a cache cannot do',
-        'A cache only helps reads, and only repeated ones: a query run once gains nothing, and a write still has to reach the database. Memory is finite, so the cache evicts the least recently used entries when it fills — the classic LRU policy. And a cache is a copy, so it can be stale, lost on restart, or empty after a deploy. None of that makes caching useless; it makes the database the source of truth, always.',
+        'A cache only helps reads, and only repeated ones: a query run once gains nothing, and a write still has to reach the database. Memory is finite, so the cache evicts the least recently used entries when it fills: the classic LRU policy. And a cache is a copy, so it can be stale, lost on restart, or empty after a deploy. None of that makes caching useless; it makes the database the source of truth, always.',
         [
           metric('Helps', 'Repeated reads'),
           metric('Eviction', 'LRU'),
@@ -945,7 +945,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'A cache helps repeated reads, not writes or one-off queries',
           'A full cache evicts least recently used entries',
         ],
-        'A cache that is empty after a restart is called a cold cache — expect a burst of database reads until it warms up.',
+        'A cache that is empty after a restart is called a cold cache: expect a burst of database reads until it warms up.',
         'The database is the truth; the cache is a shortcut to it.',
         {
           nodes: [
@@ -964,7 +964,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'A cache keeps copies of recent answers in fast memory so repeated reads never reach the database: a hit takes about 2 ms instead of 40. On a miss, cache-aside reads the database once and fills the cache for the next request. Every entry needs a TTL, which caps how stale an answer can be, and caches stack in layers — browser, CDN, application, database — each faster than the one behind it. The database stays the source of truth. ' +
+      'A cache keeps copies of recent answers in fast memory so repeated reads never reach the database: a hit takes about 2 ms instead of 40. On a miss, cache-aside reads the database once and fills the cache for the next request. Every entry needs a TTL, which caps how stale an answer can be, and caches stack in layers, browser, CDN, application, database, each faster than the one behind it. The database stays the source of truth. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['caching-patterns'],
   },
@@ -988,7 +988,7 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's1',
         'The price changes, the cache does not know',
-        'A product costs 49, and the cache holds that answer for thousands of readers. Then the price changes to 59 in the database — but the cache still serves 49, because nobody told it. Every reader sees the old price until the entry expires or is removed. This is the invalidation problem in one sentence: the cache is a copy, and copies do not update themselves.',
+        'A product costs 49, and the cache holds that answer for thousands of readers. Then the price changes to 59 in the database, but the cache still serves 49, because nobody told it. Every reader sees the old price until the entry expires or is removed. This is the invalidation problem in one sentence: the cache is a copy, and copies do not update themselves.',
         [
           metric('Old cached price', '49'),
           metric('New database price', '59'),
@@ -998,7 +998,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'The price changes in the database to 59',
           'The cache keeps serving 49 until it is told otherwise',
         ],
-        'Stale reads are not a bug in the cache — they are the price of keeping a copy at all.',
+        'Stale reads are not a bug in the cache: they are the price of keeping a copy at all.',
         'A cache never learns about a write on its own.',
         {
           nodes: [
@@ -1017,17 +1017,17 @@ export const lessonsPartB: Record<string, Lesson> = {
       step(
         's2',
         'TTL: let it expire and accept the window',
-        'The simplest fix is a TTL: the entry expires after 5 minutes, and the next request refills it with the new price. The cost is a staleness window — for up to five minutes, readers see the old price — and a small burst of database reads when popular entries expire together. For a product price, five minutes of staleness is usually acceptable. For a bank balance, it is not.',
+        'The simplest fix is a TTL: the entry expires after 5 minutes, and the next request refills it with the new price. The cost is a staleness window, for up to five minutes, readers see the old price, and a small burst of database reads when popular entries expire together. For a product price, five minutes of staleness is usually acceptable. For a bank balance, it is not.',
         [
           metric('TTL', '5', 'min'),
           metric('Staleness window', '≤5', 'min'),
-          metric('Refill after expiry', '1', 'database read'),
+          metric('Refill after expiry', '1 database read'),
         ],
         [
           'A 5-minute TTL bounds staleness to five minutes',
           'The next request after expiry refills with the new price',
         ],
-        'Shortening the TTL shrinks the window but sends more traffic to the database — freshness and load trade directly.',
+        'Shortening the TTL shrinks the window but sends more traffic to the database: freshness and load trade directly.',
         'TTL trades a known staleness window for simplicity.',
         {
           nodes: [
@@ -1050,7 +1050,7 @@ export const lessonsPartB: Record<string, Lesson> = {
         'When freshness matters, the application deletes the cached entry at the same time as it writes the database. The next read misses, refills from the database, and sees the new price immediately. The trade is a small risk: if the delete fails while the write succeeds, the stale entry survives until its TTL. So write-invalidate is usually paired with a TTL as a safety net, not used alone.',
         [
           metric('Staleness after write', '0', 'ms'),
-          metric('Next read', 'Miss', 'then refill'),
+          metric('Next read', 'Miss, then refill'),
           metric('Safety net', 'TTL'),
         ],
         [
@@ -1079,7 +1079,7 @@ export const lessonsPartB: Record<string, Lesson> = {
         'Write-through: update the cache too',
         'Write-through takes the other path: the write updates the cache as well as the database, so the next read hits immediately with the new value. It keeps the cache warm and avoids the refill read, but every write now pays for a cache update, and a write to a key nobody will read again is wasted work. Write-through fits data that is read soon after it is written.',
         [
-          metric('Next read', 'Hit', 'new value'),
+          metric('Next read', 'Hit, new value'),
           metric('Refill reads', '0'),
           metric('Write cost', 'DB + cache'),
         ],
@@ -1087,7 +1087,7 @@ export const lessonsPartB: Record<string, Lesson> = {
           'The write updates both the database and the cache',
           'The next read hits immediately with the new price',
         ],
-        'If the cache is down during a write-through, the write must still succeed — the database is the truth, the cache is optional.',
+        'If the cache is down during a write-through, the write must still succeed: the database is the truth, the cache is optional.',
         'Write-through keeps the cache warm at the cost of every write.',
         {
           nodes: [

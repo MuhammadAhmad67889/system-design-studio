@@ -37,7 +37,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's1',
         'Two kinds of encryption',
-        'Encryption scrambles data so only someone with the right key can read it. Symmetric encryption uses one shared key for both locking and unlocking, which makes it fast — it is what protects the bulk of your data. Asymmetric encryption uses a pair: a public key anyone can use to lock data, and a private key only the owner holds to unlock it. It is slower, so systems use it mainly to exchange a symmetric key safely, then switch to the fast symmetric cipher for the rest.',
+        'Encryption scrambles data so only someone with the right key can read it. Symmetric encryption uses one shared key for both locking and unlocking, which makes it fast: it is what protects the bulk of your data. Asymmetric encryption uses a pair: a public key anyone can use to lock data, and a private key only the owner holds to unlock it. It is slower, so systems use it mainly to exchange a symmetric key safely, then switch to the fast symmetric cipher for the rest.',
         [
           metric('Symmetric key', '256', 'bits'),
           metric('Asymmetric key', '2048', 'bits'),
@@ -94,7 +94,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's3',
         'Data at rest is encrypted too',
-        'Encryption does not stop at the network. Data stored on disk — database files, backups, object storage — is encrypted at rest, so a stolen hard drive or a leaked backup file is useless without the key. The key itself must never sit next to the data: it lives in a separate key management service, and the application fetches a short-lived data key when it needs one. Encrypting data while storing the key beside it is like locking a door and leaving the key under the mat.',
+        'Encryption does not stop at the network. Data stored on disk, database files, backups, object storage, is encrypted at rest, so a stolen hard drive or a leaked backup file is useless without the key. The key itself must never sit next to the data: it lives in a separate key management service, and the application fetches a short-lived data key when it needs one. Encrypting data while storing the key beside it is like locking a door and leaving the key under the mat.',
         [
           metric('Disk encryption', 'AES-256'),
           metric('Key storage', 'Separate service'),
@@ -104,7 +104,7 @@ export const lessonsPartF: Record<string, Lesson> = {
           'Database files and backups are encrypted on disk',
           'Keys live in a separate key management service',
         ],
-        'Most managed databases and cloud storage encrypt at rest by default — but the key management settings are what make that encryption real.',
+        'Most managed databases and cloud storage encrypt at rest by default, but the key management settings are what make that encryption real.',
         'Encryption is only as strong as the place you keep the key.',
         {
           nodes: [
@@ -124,7 +124,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's4',
         'Passwords are hashed, not encrypted',
-        'Hashing looks like encryption but is a different job. Encryption is reversible with the key; hashing is one-way by design — you can turn a password into a hash, but you cannot turn the hash back into the password. To check a login, the server hashes the password the user typed and compares the two hashes. A slow, salted hash such as bcrypt or Argon2 makes guessing expensive, and a unique salt per user means the same password produces a different hash for every account.',
+        'Hashing looks like encryption but is a different job. Encryption is reversible with the key; hashing is one-way by design: you can turn a password into a hash, but you cannot turn the hash back into the password. To check a login, the server hashes the password the user typed and compares the two hashes. A slow, salted hash such as bcrypt or Argon2 makes guessing expensive, and a unique salt per user means the same password produces a different hash for every account.',
         [
           metric('Hashing', 'bcrypt'),
           metric('Salt', 'Unique per user'),
@@ -134,7 +134,7 @@ export const lessonsPartF: Record<string, Lesson> = {
           'Passwords are stored as one-way hashes, never as plain text',
           'Each hash uses a unique salt and a slow algorithm',
         ],
-        'Fast hashes such as SHA-256 are built for speed, which is exactly what an attacker guessing passwords wants — password hashing needs a deliberately slow algorithm.',
+        'Fast hashes such as SHA-256 are built for speed, which is exactly what an attacker guessing passwords wants: password hashing needs a deliberately slow algorithm.',
         'Encryption protects data you need back; hashing protects data you never need to see again.',
         {
           nodes: [
@@ -154,7 +154,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's5',
         'Secrets never belong in a repo',
-        'A secret is anything that grants access: a database password, an API key, a private key. Secrets belong in a secrets manager — a dedicated service that hands them to the application at runtime and records who asked for them. They never belong in source code, chat messages, or screenshots, because a repo is copied far more widely than anyone remembers. Good hygiene also means rotation: replace each secret on a schedule and immediately after any suspected leak, so a stolen secret stops working quickly.',
+        'A secret is anything that grants access: a database password, an API key, a private key. Secrets belong in a secrets manager: a dedicated service that hands them to the application at runtime and records who asked for them. They never belong in source code, chat messages, or screenshots, because a repo is copied far more widely than anyone remembers. Good hygiene also means rotation: replace each secret on a schedule and immediately after any suspected leak, so a stolen secret stops working quickly.',
         [
           metric('Secret lifetime', '24', 'hours'),
           metric('Rotation', 'Every 90', 'days'),
@@ -183,7 +183,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Encryption comes in two forms: fast symmetric ciphers for bulk data and public-private key pairs for safe key exchange, with TLS protecting data in transit and disk encryption protecting it at rest. The key is always the weak point, so it lives in a separate service, never beside the data. Passwords are hashed one-way with a salt, never encrypted, and secrets are fetched from a secrets manager at runtime and rotated regularly — never written into a repo. ' +
+      'Encryption comes in two forms: fast symmetric ciphers for bulk data and public-private key pairs for safe key exchange, with TLS protecting data in transit and disk encryption protecting it at rest. The key is always the weak point, so it lives in a separate service, never beside the data. Passwords are hashed one-way with a salt, never encrypted, and secrets are fetched from a secrets manager at runtime and rotated regularly: never written into a repo. ' +
       ILLUSTRATIVE,
   },
   l34: {
@@ -206,17 +206,17 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's1',
         'Injection: never trust input',
-        'An injection attack happens when user input is treated as code. The classic case is SQL injection: a login form builds a query by pasting the typed username straight into the SQL string, and a crafted input changes the query itself — logging in without a password or dumping a whole table. The fix is to never build queries from strings. Parameterized queries send the code and the data separately, so the database treats the input as a value no matter what it contains. Validation helps, but it is a second layer, not the fix.',
+        'An injection attack happens when user input is treated as code. The classic case is SQL injection: a login form builds a query by pasting the typed username straight into the SQL string, and a crafted input changes the query itself: logging in without a password or dumping a whole table. The fix is to never build queries from strings. Parameterized queries send the code and the data separately, so the database treats the input as a value no matter what it contains. Validation helps, but it is a second layer, not the fix.',
         [
           metric('Parameterized queries', '100', '%'),
           metric('SQL built from input', '0'),
-          metric('Injection attempts blocked', '12', 'today'),
+          metric('Injection attempts blocked', '12'),
         ],
         [
           'User input pasted into a query can change the query itself',
           'Parameterized queries keep code and data separate',
         ],
-        'Injection is not limited to SQL — the same pattern hits command lines, LDAP queries, and template engines whenever input becomes code.',
+        'Injection is not limited to SQL: the same pattern hits command lines, LDAP queries, and template engines whenever input becomes code.',
         'Treat every input as hostile until proven otherwise.',
         {
           nodes: [
@@ -236,7 +236,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's2',
         'XSS and CSRF: attacks through the browser',
-        'Cross-site scripting, or XSS, happens when an attacker stores a script in your app — in a comment, a profile name, a message — and another user’s browser runs it. The script acts as that user: it can read data and act in their name. The defense is to escape output so text is never interpreted as code, and to mark session cookies HttpOnly so scripts cannot read them. CSRF is the mirror image: a malicious site tricks the user’s browser into sending a request to your app with the user’s cookies attached. The defense is an unpredictable token on state-changing forms, plus SameSite cookies.',
+        'Cross-site scripting, or XSS, happens when an attacker stores a script in your app, in a comment, a profile name, a message, and another user’s browser runs it. The script acts as that user: it can read data and act in their name. The defense is to escape output so text is never interpreted as code, and to mark session cookies HttpOnly so scripts cannot read them. CSRF is the mirror image: a malicious site tricks the user’s browser into sending a request to your app with the user’s cookies attached. The defense is an unpredictable token on state-changing forms, plus SameSite cookies.',
         [
           metric('Output escaping', 'On'),
           metric('Session cookie', 'HttpOnly'),
@@ -266,7 +266,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's3',
         'Least privilege, everywhere',
-        'Least privilege means every person, service, and database account gets exactly the permissions it needs — and nothing else. A reporting service gets a read-only database role; a web server never gets the right to drop tables; a developer’s everyday account cannot touch production. When an account is compromised, the damage stops at the boundary of what that account could do. Permissions should also be denied by default: nothing is allowed unless it is explicitly granted, and access is reviewed regularly because roles quietly grow over time.',
+        'Least privilege means every person, service, and database account gets exactly the permissions it needs, and nothing else. A reporting service gets a read-only database role; a web server never gets the right to drop tables; a developer’s everyday account cannot touch production. When an account is compromised, the damage stops at the boundary of what that account could do. Permissions should also be denied by default: nothing is allowed unless it is explicitly granted, and access is reviewed regularly because roles quietly grow over time.',
         [
           metric('Reporting role', 'Read-only'),
           metric('Default access', 'Deny'),
@@ -298,7 +298,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's4',
         'Segment the network',
-        'Defense in depth means no single layer carries the whole security burden. The network is one of those layers: servers live in private subnets with no public address, and only the load balancer faces the internet. The database accepts connections only from the application servers, on one port, and the admin panel is reachable only through a VPN. If one layer fails — a leaked credential, a bug in one service — the next layer still stands between the attacker and the data.',
+        'Defense in depth means no single layer carries the whole security burden. The network is one of those layers: servers live in private subnets with no public address, and only the load balancer faces the internet. The database accepts connections only from the application servers, on one port, and the admin panel is reachable only through a VPN. If one layer fails, a leaked credential, a bug in one service, the next layer still stands between the attacker and the data.',
         [
           metric('Public database ports', '0'),
           metric('Admin access', 'VPN only'),
@@ -308,7 +308,7 @@ export const lessonsPartF: Record<string, Lesson> = {
           'Only the load balancer faces the internet',
           'The database accepts connections only from app servers',
         ],
-        'A database with a public address and a weak password is one of the most common ways real systems get breached — it should never be reachable from the internet at all.',
+        'A database with a public address and a weak password is one of the most common ways real systems get breached: it should never be reachable from the internet at all.',
         'Every layer you add is another chance to stop an attacker.',
         {
           nodes: [
@@ -329,7 +329,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's5',
         'Patch, scan, and be ready to respond',
-        'Security is a routine, not a one-time setup. Dependencies are scanned for known vulnerabilities on every build, and patches are applied on a schedule — quickly for critical fixes, because attackers automate the search for unpatched systems. Logs from every service are collected centrally, so a strange login or a sudden flood of errors can actually be noticed. And when something does go wrong, the team follows a written runbook: contain the damage, find the cause, fix it, and write down what changed so it does not happen twice.',
+        'Security is a routine, not a one-time setup. Dependencies are scanned for known vulnerabilities on every build, and patches are applied on a schedule: quickly for critical fixes, because attackers automate the search for unpatched systems. Logs from every service are collected centrally, so a strange login or a sudden flood of errors can actually be noticed. And when something does go wrong, the team follows a written runbook: contain the damage, find the cause, fix it, and write down what changed so it does not happen twice.',
         [
           metric('Dependency scan', 'Every build'),
           metric('Critical patches', 'Within 48', 'hours'),
@@ -339,7 +339,7 @@ export const lessonsPartF: Record<string, Lesson> = {
           'Dependencies are scanned for known vulnerabilities',
           'Logs are collected centrally and a runbook guides response',
         ],
-        'Most breaches use a vulnerability that already had a published fix — patching is unglamorous, and it is the single highest-value habit in this lesson.',
+        'Most breaches use a vulnerability that already had a published fix: patching is unglamorous, and it is the single highest-value habit in this lesson.',
         'Prevention fails sometimes; detection and a plan decide what happens next.',
         {
           nodes: [
@@ -358,7 +358,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Application security starts with treating input as hostile: parameterized queries stop injection, escaping stops XSS, and CSRF tokens stop forged requests. Least privilege bounds the damage when an account is compromised, network segmentation adds layers an attacker must cross, and the routine work — scanning dependencies, patching quickly, collecting logs, and keeping a written incident runbook — is what turns a secure design into a system that stays secure. ' +
+      'Application security starts with treating input as hostile: parameterized queries stop injection, escaping stops XSS, and CSRF tokens stop forged requests. Least privilege bounds the damage when an account is compromised, network segmentation adds layers an attacker must cross, and the routine work, scanning dependencies, patching quickly, collecting logs, and keeping a written incident runbook, is what turns a secure design into a system that stays secure. ' +
       ILLUSTRATIVE,
   },
   l35: {
@@ -411,7 +411,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's2',
         'The pipeline: build, test, deploy',
-        'A CI/CD pipeline is a chain of stages, each with one job. Build turns source code into a runnable artifact — a container image, a bundle, a binary — and stamps it with a version. Test runs the automated checks: unit tests, integration tests, and security scans. Deploy ships the artifact to an environment, first to staging for a final check, then to production. Because the pipeline is code, every release follows the exact same steps, in the same order, with no forgotten manual step in between.',
+        'A CI/CD pipeline is a chain of stages, each with one job. Build turns source code into a runnable artifact, a container image, a bundle, a binary, and stamps it with a version. Test runs the automated checks: unit tests, integration tests, and security scans. Deploy ships the artifact to an environment, first to staging for a final check, then to production. Because the pipeline is code, every release follows the exact same steps, in the same order, with no forgotten manual step in between.',
         [
           metric('Pipeline stages', '3'),
           metric('Environments', 'Staging, then prod'),
@@ -421,7 +421,7 @@ export const lessonsPartF: Record<string, Lesson> = {
           'Build creates a versioned artifact from source code',
           'Test runs automated checks before any deploy',
         ],
-        'The artifact built once in the pipeline is the same one deployed to staging and to production — rebuilding for each environment can hide differences between them.',
+        'The artifact built once in the pipeline is the same one deployed to staging and to production: rebuilding for each environment can hide differences between them.',
         'A pipeline is a checklist that runs itself.',
         {
           nodes: [
@@ -441,7 +441,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's3',
         'Blue-green: swap, don’t upgrade',
-        'A blue-green deployment keeps two identical environments. Blue runs the current version and serves all traffic; green runs the new version, idle. The new version is deployed to green and tested there — real servers, real data, zero users. When it is ready, the load balancer flips traffic from blue to green in one step. If anything goes wrong, the flip goes back just as fast. The cost is running two environments, but the release itself becomes a single, reversible switch.',
+        'A blue-green deployment keeps two identical environments. Blue runs the current version and serves all traffic; green runs the new version, idle. The new version is deployed to green and tested there: real servers, real data, zero users. When it is ready, the load balancer flips traffic from blue to green in one step. If anything goes wrong, the flip goes back just as fast. The cost is running two environments, but the release itself becomes a single, reversible switch.',
         [
           metric('Environments', '2'),
           metric('Traffic switch', '1', 'step'),
@@ -471,7 +471,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's4',
         'Canary: release to a few first',
-        'A canary release sends the new version to a small slice of users — say 5% — while the rest stay on the old version. If the new version misbehaves, only that small group is affected, and the rollout stops before it reaches everyone. If it behaves, the share grows: 5%, then 25%, then 50%, then all. The name comes from the canary in a coal mine: a small, sensitive test that warns you before the danger reaches everyone. Automated checks on error rates decide whether to continue or roll back.',
+        'A canary release sends the new version to a small slice of users, say 5%, while the rest stay on the old version. If the new version misbehaves, only that small group is affected, and the rollout stops before it reaches everyone. If it behaves, the share grows: 5%, then 25%, then 50%, then all. The name comes from the canary in a coal mine: a small, sensitive test that warns you before the danger reaches everyone. Automated checks on error rates decide whether to continue or roll back.',
         [
           metric('First canary slice', '5', '%'),
           metric('Rollout steps', '5 → 25 → 50 → 100', '%'),
@@ -501,7 +501,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's5',
         'Rollbacks and feature flags',
-        'Even a careful release can go wrong, so a release must be reversible. A rollback returns to the previous version — with blue-green it is one load balancer flip; with a canary it is stopping the rollout. Feature flags add a second safety net: new code ships to production turned off, and is switched on for chosen users without a new deploy. If the feature misbehaves, the flag turns it off in seconds. Together they make the rule simple: every release should be small, frequent, and undoable.',
+        'Even a careful release can go wrong, so a release must be reversible. A rollback returns to the previous version, with blue-green it is one load balancer flip; with a canary it is stopping the rollout. Feature flags add a second safety net: new code ships to production turned off, and is switched on for chosen users without a new deploy. If the feature misbehaves, the flag turns it off in seconds. Together they make the rule simple: every release should be small, frequent, and undoable.',
         [
           metric('Rollback time', '2', 'minutes'),
           metric('Feature flag off', 'Seconds'),
@@ -511,7 +511,7 @@ export const lessonsPartF: Record<string, Lesson> = {
           'A rollback returns to the previous version fast',
           'Feature flags switch code on or off without a deploy',
         ],
-        'A rollback only works if the database change is backward compatible — a migration that deletes a column the old version still reads will break the rollback.',
+        'A rollback only works if the database change is backward compatible: a migration that deletes a column the old version still reads will break the rollback.',
         'If you cannot undo it, you are not ready to ship it.',
         {
           nodes: [
@@ -553,14 +553,14 @@ export const lessonsPartF: Record<string, Lesson> = {
       {
         name: 'Error Budget',
         expression: 'Budget = 1 − SLO',
-        note: 'With an SLO of 99.9%, the error budget is 0.1% — about 43 minutes of downtime per 30-day month.',
+        note: 'With an SLO of 99.9%, the error budget is 0.1%: about 43 minutes of downtime per 30-day month.',
       },
     ],
     steps: [
       step(
         's1',
         'Metrics: the numbers',
-        'A metric is a number measured over time: requests per second, error rate, CPU usage, the 95th-percentile latency. Metrics are cheap to store and fast to query, which makes them ideal for dashboards and alerts — you can watch a graph and see an error rate climb the moment it starts. Their weakness is detail: a metric can tell you that checkout errors doubled, but not which user, which request, or why. That is why metrics are only the first of three pillars, not the whole story.',
+        'A metric is a number measured over time: requests per second, error rate, CPU usage, the 95th-percentile latency. Metrics are cheap to store and fast to query, which makes them ideal for dashboards and alerts: you can watch a graph and see an error rate climb the moment it starts. Their weakness is detail: a metric can tell you that checkout errors doubled, but not which user, which request, or why. That is why metrics are only the first of three pillars, not the whole story.',
         [
           metric('Requests per second', '1,200'),
           metric('Error rate', '0.4', '%'),
@@ -590,7 +590,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's2',
         'Logs: the story',
-        'A log is a timestamped line of text recording that something happened: a user logged in, a payment failed, a job retried. Logs carry the detail metrics cannot — the user id, the error message, the exact input that broke. They are written by the application, collected by a pipeline, and stored in one searchable place, because hunting through individual servers during an incident wastes the time that matters most. Structured logs, written as key-value fields instead of free text, make searching and filtering far easier than grepping raw lines.',
+        'A log is a timestamped line of text recording that something happened: a user logged in, a payment failed, a job retried. Logs carry the detail metrics cannot: the user id, the error message, the exact input that broke. They are written by the application, collected by a pipeline, and stored in one searchable place, because hunting through individual servers during an incident wastes the time that matters most. Structured logs, written as key-value fields instead of free text, make searching and filtering far easier than grepping raw lines.',
         [
           metric('Log lines per second', '850'),
           metric('Retention', '30', 'days'),
@@ -604,10 +604,10 @@ export const lessonsPartF: Record<string, Lesson> = {
         'Logs answer the question metrics cannot: what exactly happened?',
         {
           nodes: [
-            node('server', 'server', 'App', 20, 150, { status: 'healthy' }),
+            node('server', 'server', 'App Server', 20, 150, { status: 'healthy' }),
             node('queue', 'queue', 'Log Pipeline', 190, 150, { status: 'healthy', sublabel: 'Collects lines' }),
-            node('service', 'service', 'Log Store', 360, 150, { status: 'healthy', sublabel: 'Searchable' }),
-            node('client', 'client', 'Search', 530, 150, { status: 'healthy', sublabel: 'Finds the story' }),
+            node('service', 'db', 'Log Store', 360, 150, { status: 'healthy', sublabel: 'Searchable' }),
+            node('client', 'client', 'Log Searcher', 530, 150, { status: 'healthy', sublabel: 'Finds the story' }),
           ],
           edges: [
             edge('server', 'queue', 'Writes log lines'),
@@ -622,7 +622,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's3',
         'Traces: following one request',
-        'A trace follows a single request across every service it touches. When the request enters the system it gets a trace id, and each service adds a span — a timed record of its own work — carrying that same id. Put the spans together and you see the request’s full path: 40 ms in the gateway, 120 ms in the checkout service, 300 ms in a slow database query. Traces turn a vague “the app is slow” into a named service and a named query, which is exactly where a fix starts.',
+        'A trace follows a single request across every service it touches. When the request enters the system it gets a trace id, and each service adds a span, a timed record of its own work, carrying that same id. Put the spans together and you see the request’s full path: 40 ms in the gateway, 120 ms in the checkout service, 300 ms in a slow database query. Traces turn a vague “the app is slow” into a named service and a named query, which is exactly where a fix starts.',
         [
           metric('Trace id', 'Shared across services'),
           metric('Slowest span', '300', 'ms'),
@@ -636,7 +636,7 @@ export const lessonsPartF: Record<string, Lesson> = {
         'A trace turns “slow” into a place and a number.',
         {
           nodes: [
-            node('client', 'client', 'User', 20, 150, { status: 'healthy' }),
+            node('client', 'user', 'User', 20, 150, { status: 'healthy' }),
             node('gateway', 'gateway', 'Gateway', 190, 150, { status: 'healthy', sublabel: '40 ms' }),
             node('server', 'server', 'Service A', 360, 150, { status: 'healthy', sublabel: '120 ms' }),
             node('service', 'service', 'Service B', 530, 150, { status: 'busy', sublabel: '300 ms' }),
@@ -654,7 +654,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's4',
         'Monitoring vs observability',
-        'Monitoring is watching known questions: dashboards and alerts for the failure modes you already expect. Observability is the ability to answer questions you did not think to ask — digging into logs and traces to explain a failure nobody predicted. The two work together, and good alerting is the bridge: alert on symptoms users actually feel, like error rate or latency, not on every internal signal. An alert that fires constantly trains people to ignore alerts, which is worse than no alert at all.',
+        'Monitoring is watching known questions: dashboards and alerts for the failure modes you already expect. Observability is the ability to answer questions you did not think to ask: digging into logs and traces to explain a failure nobody predicted. The two work together, and good alerting is the bridge: alert on symptoms users actually feel, like error rate or latency, not on every internal signal. An alert that fires constantly trains people to ignore alerts, which is worse than no alert at all.',
         [
           metric('Alerts on symptoms', 'Error rate, latency'),
           metric('Alert noise', 'Low'),
@@ -684,7 +684,7 @@ export const lessonsPartF: Record<string, Lesson> = {
       step(
         's5',
         'SLOs and error budgets',
-        'A service level objective, or SLO, is a promise written as a number: 99.9% of requests succeed over 30 days, for example. The error budget is what is left: 100% minus the SLO, so a 99.9% SLO leaves a 0.1% budget — about 43 minutes of downtime per month. The budget is a shared language between developers and operators: while budget remains, the team can ship risky changes; when it runs out, shipping stops until reliability recovers. It turns “be more reliable” from a vague wish into a number everyone can see.',
+        'A service level objective, or SLO, is a promise written as a number: 99.9% of requests succeed over 30 days, for example. The error budget is what is left: 100% minus the SLO, so a 99.9% SLO leaves a 0.1% budget: about 43 minutes of downtime per month. The budget is a shared language between developers and operators: while budget remains, the team can ship risky changes; when it runs out, shipping stops until reliability recovers. It turns “be more reliable” from a vague wish into a number everyone can see.',
         [
           metric('SLO', '99.9', '%'),
           metric('Error budget', '0.1', '%'),
@@ -694,11 +694,11 @@ export const lessonsPartF: Record<string, Lesson> = {
           'An SLO states the reliability target as a number',
           'The error budget is 100% minus the SLO',
         ],
-        'An SLO is not a guarantee to users — it is an internal target the team measures itself against, and it should reflect what users actually notice.',
+        'An SLO is not a guarantee to users: it is an internal target the team measures itself against, and it should reflect what users actually notice.',
         'A budget turns reliability from a wish into a number.',
         {
           nodes: [
-            node('client', 'client', 'Users', 20, 150, { status: 'healthy' }),
+            node('client', 'user', 'Users', 20, 150, { status: 'healthy' }),
             node('server', 'server', 'Service', 280, 150, { status: 'healthy', sublabel: 'Success rate 99.9%' }),
             node('service', 'service', 'SLO Tracker', 520, 150, { status: 'healthy', sublabel: 'Budget remaining' }),
           ],

@@ -1,15 +1,15 @@
-'use client';
+"use client";
 
-import Link from 'next/link';
-import { Check, Clock } from 'lucide-react';
-import { getChapter } from '@/lib/content';
-import { allLabs, TOTAL_LABS } from '@/lib/labs';
-import { percentComplete } from '@/lib/progress';
-import { useProgressStore } from '@/store/progress-store';
-import { Badge, difficultyTone } from '@/components/ui/Badge';
-import { Card } from '@/components/ui/Card';
-import { ProgressBar } from '@/components/ui/ProgressBar';
-import { chapterColorClass } from '@/components/layout/MobileDrawer';
+import Link from "next/link";
+import { Check, Clock } from "lucide-react";
+import { getChapter } from "@/lib/content";
+import { allLabs, TOTAL_LABS } from "@/lib/labs";
+import { percentComplete } from "@/lib/progress";
+import { useProgressStore } from "@/store/progress-store";
+import { Badge, difficultyTone } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
+import { ProgressBar } from "@/components/ui/ProgressBar";
+import { chapterColorClass } from "@/lib/chapter-colors";
 
 export default function LabsPage() {
   const labProgress = useProgressStore((state) => state.labProgress);
@@ -22,13 +22,9 @@ export default function LabsPage() {
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6">
       <header>
-        <p className="font-display text-sm font-bold uppercase tracking-wide text-muted">
-          Labs
-        </p>
         <h1 className="mt-2 text-3xl font-bold sm:text-4xl">Hands-on labs</h1>
         <p className="mt-2 max-w-2xl text-base leading-relaxed text-muted">
-          Nine guided exercises, one per chapter. Build the system on the
-          canvas, step by step, and check your work as you go.
+          Nine guided exercises: build each system on the canvas.
         </p>
       </header>
 
@@ -44,8 +40,8 @@ export default function LabsPage() {
         </div>
         <p className="mt-3 text-sm text-muted">
           {completedCount === TOTAL_LABS
-            ? 'All 9 labs complete — well done.'
-            : 'A lab counts as done when every check on its canvas passes and you mark it complete.'}
+            ? "All 9 labs complete. Well done."
+            : "A lab counts as done when every check on its canvas passes and you mark it complete."}
         </p>
       </Card>
 
@@ -57,12 +53,16 @@ export default function LabsPage() {
           const started =
             (entry?.doneSteps.length ?? 0) > 0 ||
             (entry?.doneSelfChecks.length ?? 0) > 0;
-          const status = done ? 'Done' : started ? 'In progress' : 'Not started';
+          const status = done
+            ? "Done"
+            : started
+              ? "In progress"
+              : "Not started";
 
           return (
             <li key={lab.id}>
               <Link href={`/labs/${lab.id}`} className="group block">
-                <Card className="p-5 transition-shadow group-hover:shadow-offset sm:p-6">
+                <Card className="p-5 sm:p-6">
                   <div className="flex items-start gap-3">
                     {chapter ? (
                       <span
@@ -75,7 +75,7 @@ export default function LabsPage() {
                         {chapter
                           ? `Chapter ${chapter.number}: ${chapter.title}`
                           : `Lab ${lab.number}`}
-                        {' · '}
+                        {" · "}
                         <span className="font-bold text-ink">{status}</span>
                       </p>
                       <h2 className="mt-1 text-lg font-bold leading-snug sm:text-xl">

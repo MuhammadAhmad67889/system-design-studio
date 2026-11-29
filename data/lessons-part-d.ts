@@ -43,7 +43,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's1',
         'The direct call that blocks everything',
-        'A checkout service that calls the email service directly is coupled to it in the worst way. When a customer places an order, checkout waits while the email service composes and sends a confirmation. If the email service slows down, every checkout slows down with it. If it goes down, orders fail for a reason that has nothing to do with ordering. One slow dependency now sets the speed — and the fate — of the whole request.',
+        'A checkout service that calls the email service directly is coupled to it in the worst way. When a customer places an order, checkout waits while the email service composes and sends a confirmation. If the email service slows down, every checkout slows down with it. If it goes down, orders fail for a reason that has nothing to do with ordering. One slow dependency now sets the speed, and the fate, of the whole request.',
         [
           metric('Checkout latency', '2,400', 'ms', 'bad'),
           metric('Orders blocked', 'All'),
@@ -53,7 +53,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Checkout calls the email service directly and waits for it',
           'A slow or down email service blocks every order',
         ],
-        'A direct call couples two services in time: the caller can only be as fast — and as healthy — as the service it calls.',
+        'A direct call couples two services in time: the caller can only be as fast, and as healthy, as the service it calls.',
         'A slow dependency sets the speed of everything that calls it.',
         {
           nodes: [
@@ -73,7 +73,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's2',
         'A queue in the middle',
-        'A message queue breaks that coupling. Checkout no longer calls the email service at all: it writes a small message — “order 4821 placed” — into a durable queue and returns to the customer in milliseconds. A separate worker reads messages from the queue and sends the emails at its own pace. The producer and the consumer no longer need to be alive at the same time, and neither one waits on the other.',
+        'A message queue breaks that coupling. Checkout no longer calls the email service at all: it writes a small message, “order 4821 placed”, into a durable queue and returns to the customer in milliseconds. A separate worker reads messages from the queue and sends the emails at its own pace. The producer and the consumer no longer need to be alive at the same time, and neither one waits on the other.',
         [
           metric('Checkout latency', '45', 'ms', 'good'),
           metric('Queue depth', '120', 'messages'),
@@ -84,7 +84,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'A worker reads messages and sends emails at its own pace',
         ],
         'The queue is durable: messages written to disk survive a restart, so work is never lost just because the worker was down.',
-        'A queue decouples services in time — neither side waits on the other.',
+        'A queue decouples services in time: neither side waits on the other.',
         {
           nodes: [
             node('server', 'server', 'Checkout API', 20, 150, { status: 'healthy', sublabel: 'Writes message' }),
@@ -103,7 +103,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's3',
         'Bursts become a backlog, not an outage',
-        'Queues also absorb bursts. During a flash sale, orders may arrive at 5,000 per minute while the email worker can only send 1,800 per minute. Without a queue, the extra load would crash the email service or time out checkouts. With a queue, the messages simply pile up — a backlog of 2,400 — and drain over the next minute and a half. The system gets slower for a while, but nothing fails and no order is lost.',
+        'Queues also absorb bursts. During a flash sale, orders may arrive at 5,000 per minute while the email worker can only send 1,800 per minute. Without a queue, the extra load would crash the email service or time out checkouts. With a queue, the messages simply pile up, a backlog of 2,400, and drain over the next minute and a half. The system gets slower for a while, but nothing fails and no order is lost.',
         [
           metric('Orders arriving', '5,000', '/min'),
           metric('Consumer rate', '1,800', '/min'),
@@ -114,7 +114,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'The backlog grows to 2,400 messages and drains in about 80 seconds',
         ],
         'Queue depth is the metric to watch: a backlog that grows without ever draining means the consumer is permanently too slow, not just busy.',
-        'A burst becomes a backlog, and a backlog drains — an outage does not.',
+        'A burst becomes a backlog, and a backlog drains: an outage does not.',
         {
           nodes: [
             node('user', 'user', 'Shoppers', 20, 150, { status: 'healthy', sublabel: '5,000 orders/min' }),
@@ -133,7 +133,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's4',
         'At-least-once delivery and idempotent consumers',
-        'Delivery guarantees are the queue’s honest fine print. Most queues promise at-least-once delivery: if a worker crashes after sending an email but before acknowledging the message, the queue hands the same message to another worker, and the customer gets the email twice. The fix is idempotency — the worker records each order id it has already processed, so a duplicate message is recognised and skipped instead of acted on twice.',
+        'Delivery guarantees are the queue’s honest fine print. Most queues promise at-least-once delivery: if a worker crashes after sending an email but before acknowledging the message, the queue hands the same message to another worker, and the customer gets the email twice. The fix is idempotency: the worker records each order id it has already processed, so a duplicate message is recognised and skipped instead of acted on twice.',
         [
           metric('Delivery guarantee', 'At-least-once'),
           metric('Duplicate rate', '0.4', '%', 'warn'),
@@ -143,7 +143,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'The queue redelivers any message not acknowledged in time',
           'A crashed worker can cause the same email to be sent twice',
         ],
-        'At-most-once delivery is the alternative — a message is never delivered twice — but it can lose messages entirely, which is worse for most work.',
+        'At-most-once delivery is the alternative, a message is never delivered twice, but it can lose messages entirely, which is worse for most work.',
         'At-least-once delivery means duplicates will happen; idempotency makes them harmless.',
         {
           nodes: [
@@ -163,7 +163,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's5',
         'When a message cannot be delivered',
-        'Some messages will never succeed: a malformed payload fails on every attempt, and retrying it forever would block the queue. After three failed attempts the message is moved to a dead-letter queue — a holding area where a human can inspect it, fix the problem, and requeue it. Queues also order messages only within a partition or a key, not across the whole system, so global order is a promise you should not expect.',
+        'Some messages will never succeed: a malformed payload fails on every attempt, and retrying it forever would block the queue. After three failed attempts the message is moved to a dead-letter queue: a holding area where a human can inspect it, fix the problem, and requeue it. Queues also order messages only within a partition or a key, not across the whole system, so global order is a promise you should not expect.',
         [
           metric('Failed deliveries', '3'),
           metric('Dead-letter queue', '12', 'messages'),
@@ -216,7 +216,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's1',
         'Asking versus being told',
-        'In a request-driven system, one service asks another for something and waits for an answer. In an event-driven system, services announce that something happened — “OrderPlaced”, “PaymentFailed” — and any service that cares reacts on its own. Nobody asks, nobody waits. The order service does not know the email service exists, and the email service does not need to be running when the order is placed. The flow inverts: work is triggered by facts, not by requests.',
+        'In a request-driven system, one service asks another for something and waits for an answer. In an event-driven system, services announce that something happened, “OrderPlaced”, “PaymentFailed”, and any service that cares reacts on its own. Nobody asks, nobody waits. The order service does not know the email service exists, and the email service does not need to be running when the order is placed. The flow inverts: work is triggered by facts, not by requests.',
         [
           metric('Services coupled', '0'),
           metric('Polling interval', 'None'),
@@ -243,7 +243,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's2',
         'Publish-subscribe and topics',
-        'Events travel through a broker using publish and subscribe. A producer publishes each event to a named topic, such as “orders”, and consumers subscribe to the topics they care about. One event can reach many subscribers — email, analytics, and inventory can all react to the same “OrderPlaced” event independently. Adding a new subscriber means changing nothing in the producer, which is why event-driven systems grow new features cheaply.',
+        'Events travel through a broker using publish and subscribe. A producer publishes each event to a named topic, such as “orders”, and consumers subscribe to the topics they care about. One event can reach many subscribers: email, analytics, and inventory can all react to the same “OrderPlaced” event independently. Adding a new subscriber means changing nothing in the producer, which is why event-driven systems grow new features cheaply.',
         [
           metric('Topics', '1'),
           metric('Subscribers', '3'),
@@ -257,7 +257,7 @@ export const lessonsPartD: Record<string, Lesson> = {
         'One event, many subscribers, zero changes to the producer.',
         {
           nodes: [
-            node('server', 'server', 'Order Service', 20, 60, { status: 'healthy', sublabel: 'Publishes' }),
+            node('server', 'service', 'Order Service', 20, 60, { status: 'healthy', sublabel: 'Publishes' }),
             node('queue', 'queue', 'Event Broker', 280, 150, { status: 'healthy', sublabel: 'Topic: orders' }),
             node('email', 'service', 'Email Service', 520, 60, { status: 'healthy', sublabel: 'Subscribed' }),
             node('inventory', 'service', 'Inventory', 520, 240, { status: 'healthy', sublabel: 'Subscribed' }),
@@ -275,7 +275,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's3',
         'Three ways to use an event',
-        'Not all events carry the same weight. An event notification says only that something happened — “order 4821 changed” — and subscribers fetch the details themselves. An event-carried state transfer includes the data itself, so subscribers rarely need to call back. Event sourcing goes further: the log of events is the source of truth, and current state is rebuilt by replaying them. Each step trades simplicity for power, and each one costs more to run well.',
+        'Not all events carry the same weight. An event notification says only that something happened, “order 4821 changed”, and subscribers fetch the details themselves. An event-carried state transfer includes the data itself, so subscribers rarely need to call back. Event sourcing goes further: the log of events is the source of truth, and current state is rebuilt by replaying them. Each step trades simplicity for power, and each one costs more to run well.',
         [
           metric('Notification payload', 'ID only'),
           metric('State transfer payload', 'Full data'),
@@ -285,11 +285,11 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Notifications carry an id; state transfer carries the data',
           'Event sourcing treats the log itself as the source of truth',
         ],
-        'Event sourcing makes auditing free — every change is already recorded — but rebuilding state by replaying years of events needs snapshots to stay fast.',
+        'Event sourcing makes auditing free, every change is already recorded, but rebuilding state by replaying years of events needs snapshots to stay fast.',
         'The more an event carries, the less subscribers need to ask for.',
         {
           nodes: [
-            node('server', 'server', 'Order Service', 20, 150, { status: 'healthy', sublabel: 'Appends event' }),
+            node('server', 'service', 'Order Service', 20, 150, { status: 'healthy', sublabel: 'Appends event' }),
             node('queue', 'queue', 'Event Log', 280, 150, { status: 'healthy', sublabel: 'Source of truth' }),
             node('service', 'service', 'Read Model', 520, 150, { status: 'healthy', sublabel: 'Rebuilt by replay' }),
           ],
@@ -305,7 +305,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's4',
         'Order, duplicates, and eventual consistency',
-        'Events do not arrive in a neat order, and they can arrive twice. A consumer might see “OrderShipped” before “OrderPlaced”, or process the same “PaymentReceived” event two times after a redelivery. Well-built consumers are idempotent — processing a duplicate changes nothing — and they tolerate out-of-order events, for example by comparing timestamps or sequence numbers. Until every subscriber has caught up, different parts of the system hold different views of the truth.',
+        'Events do not arrive in a neat order, and they can arrive twice. A consumer might see “OrderShipped” before “OrderPlaced”, or process the same “PaymentReceived” event two times after a redelivery. Well-built consumers are idempotent, processing a duplicate changes nothing, and they tolerate out-of-order events, for example by comparing timestamps or sequence numbers. Until every subscriber has caught up, different parts of the system hold different views of the truth.',
         [
           metric('Delivery guarantee', 'At-least-once'),
           metric('Duplicate events', 'Possible'),
@@ -316,7 +316,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Consumers must be idempotent and tolerate ordering gaps',
         ],
         'A sequence number on each event lets a consumer spot a gap and wait for the missing event instead of acting on a half-told story.',
-        'Different subscribers catch up at different speeds — that lag is eventual consistency.',
+        'Different subscribers catch up at different speeds, that lag is eventual consistency.',
         {
           nodes: [
             node('queue', 'queue', 'Event Broker', 20, 150, { status: 'healthy', sublabel: 'Redelivers' }),
@@ -346,10 +346,10 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Schemas must evolve without breaking old consumers',
         ],
         'A correlation id carried on every event in a flow is what makes tracing possible at all: without it, five services’ logs are five unrelated stories.',
-        'Loose coupling is bought with harder debugging — spend it where reactions matter.',
+        'Loose coupling is bought with harder debugging: spend it where reactions matter.',
         {
           nodes: [
-            node('server', 'server', 'Order Service', 20, 150, { status: 'healthy', sublabel: 'Flood of events' }),
+            node('server', 'service', 'Order Service', 20, 150, { status: 'healthy', sublabel: 'Flood of events' }),
             node('queue', 'queue', 'Event Broker', 280, 150, { status: 'busy', sublabel: 'Event storm' }),
             node('email', 'service', 'Email Service', 520, 60, { status: 'degraded', sublabel: 'Overloaded' }),
             node('inventory', 'service', 'Inventory', 520, 240, { status: 'degraded', sublabel: 'Overloaded' }),
@@ -366,7 +366,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Event-driven systems react to facts instead of answering questions: a producer publishes an event to a topic, and every subscribed service reacts on its own, without the producer knowing they exist. Events can be bare notifications, carry their data with them, or — in event sourcing — form the log that is itself the source of truth. The trade-offs are real: events arrive twice and out of order, subscribers lag behind, and tracing a flow across services is harder than following one call. ' +
+      'Event-driven systems react to facts instead of answering questions: a producer publishes an event to a topic, and every subscribed service reacts on its own, without the producer knowing they exist. Events can be bare notifications, carry their data with them, or, in event sourcing, form the log that is itself the source of truth. The trade-offs are real: events arrive twice and out of order, subscribers lag behind, and tracing a flow across services is harder than following one call. ' +
       ILLUSTRATIVE,
   },
   l24: {
@@ -390,7 +390,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's1',
         'A call with no timeout waits forever',
-        'Every call to another service can hang. A database that never answers, a payment gateway that stalls — without a timeout, the caller waits forever, holding a thread and a connection that no other request can use. As more callers pile up waiting, the whole service slows and then stops, even though its own code is fine. A timeout is a deadline: if the answer has not arrived by then, give up, free the resources, and let the caller decide what to do next.',
+        'Every call to another service can hang. A database that never answers, a payment gateway that stalls, without a timeout, the caller waits forever, holding a thread and a connection that no other request can use. As more callers pile up waiting, the whole service slows and then stops, even though its own code is fine. A timeout is a deadline: if the answer has not arrived by then, give up, free the resources, and let the caller decide what to do next.',
         [
           metric('Timeout set', 'None', undefined, 'bad'),
           metric('Threads waiting', 'All of them', undefined, 'bad'),
@@ -434,7 +434,7 @@ export const lessonsPartD: Record<string, Lesson> = {
         'Measure first, then set the timeout just above what healthy calls need.',
         {
           nodes: [
-            node('client', 'client', 'Checkout', 160, 150, { status: 'healthy', sublabel: 'Timeout 500 ms' }),
+            node('client', 'server', 'Checkout', 160, 150, { status: 'healthy', sublabel: 'Timeout 500 ms' }),
             node('service', 'service', 'Payment API', 440, 150, { status: 'healthy', sublabel: 'p99 180 ms' }),
           ],
           edges: [edge('client', 'service', 'Call with 500 ms deadline')],
@@ -446,7 +446,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's3',
         'Retry only what is safe to repeat',
-        'Retrying a failed call is only safe when repeating it is harmless. A timeout or a 503 from an overloaded service is usually worth one more try, because the first attempt may never have arrived. A 400 error is not — the request itself is wrong, and sending it again changes nothing. And a payment request that may already have gone through must never be blindly retried, unless it carries an idempotency key that lets the server recognise the duplicate and return the original result.',
+        'Retrying a failed call is only safe when repeating it is harmless. A timeout or a 503 from an overloaded service is usually worth one more try, because the first attempt may never have arrived. A 400 error is not: the request itself is wrong, and sending it again changes nothing. And a payment request that may already have gone through must never be blindly retried, unless it carries an idempotency key that lets the server recognise the duplicate and return the original result.',
         [
           metric('Retry a timeout', 'Yes'),
           metric('Retry a 400 error', 'No'),
@@ -456,7 +456,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Timeouts and 503s are usually safe to retry',
           'A 400 error and a blind payment retry are not',
         ],
-        'A 429 response is retryable too — it literally tells you to try again later — and it usually carries a Retry-After header saying when.',
+        'A 429 response is retryable too, it literally tells you to try again later, and it usually carries a Retry-After header saying when.',
         'Retry transient failures, never client errors or blind payments.',
         {
           nodes: [
@@ -486,7 +486,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Retries wait 100 ms, then 200, then 400, doubling each time',
           'Jitter randomises each wait so retries do not synchronise',
         ],
-        'Cap the backoff — ten or thirty seconds is typical — or a client can end up waiting minutes for an answer the user gave up on long ago.',
+        'Cap the backoff, ten or thirty seconds is typical, or a client can end up waiting minutes for an answer the user gave up on long ago.',
         'Backoff spaces retries out; jitter keeps them from landing together.',
         {
           nodes: [
@@ -506,7 +506,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's5',
         'Retry budgets: the amplifier',
-        'Retries can also make an outage worse. If every client retries three times, a service receiving 1,000 requests per second suddenly faces 4,000 — and it was already struggling. A retry budget caps the damage: allow retries to be at most 10% of all requests, for example, and stop retrying once the budget is spent. Combine budgets with backoff and a circuit breaker, and retries stay a recovery tool instead of becoming a second outage.',
+        'Retries can also make an outage worse. If every client retries three times, a service receiving 1,000 requests per second suddenly faces 4,000, and it was already struggling. A retry budget caps the damage: allow retries to be at most 10% of all requests, for example, and stop retrying once the budget is spent. Combine budgets with backoff and a circuit breaker, and retries stay a recovery tool instead of becoming a second outage.',
         [
           metric('Incoming requests', '1,000', 'req/s'),
           metric('With 3 retries each', '4,000', 'req/s', 'bad'),
@@ -516,7 +516,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Three retries per client turn 1,000 requests into 4,000',
           'A 10% retry budget caps the extra load a struggling service faces',
         ],
-        'The budget is usually measured over a short window — ten seconds or so — so a brief spike cannot spend the whole allowance at once.',
+        'The budget is usually measured over a short window, ten seconds or so, so a brief spike cannot spend the whole allowance at once.',
         'Retries multiply load; a budget keeps them from multiplying an outage.',
         {
           nodes: [
@@ -535,7 +535,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       ),
     ],
     summary:
-      'Every outbound call needs a timeout chosen from measured latency — above the 99th percentile, but low enough to cut off a truly stuck call quickly. Retry only transient failures, never client errors or blind payments, and give payment retries an idempotency key. Space retries with exponential backoff and jitter so they land as a trickle, and cap them with a retry budget so a struggling service faces a little extra load, not four times its normal traffic. ' +
+      'Every outbound call needs a timeout chosen from measured latency: above the 99th percentile, but low enough to cut off a truly stuck call quickly. Retry only transient failures, never client errors or blind payments, and give payment retries an idempotency key. Space retries with exponential backoff and jitter so they land as a trickle, and cap them with a retry budget so a struggling service faces a little extra load, not four times its normal traffic. ' +
       ILLUSTRATIVE,
     relatedCheatsheets: ['reliability-patterns'],
   },
@@ -547,7 +547,7 @@ export const lessonsPartD: Record<string, Lesson> = {
     durationMin: 11,
     difficulty: 'Intermediate',
     intro:
-      'Stop calling a service that is already down — fail fast, recover gracefully.',
+      'Stop calling a service that is already down: fail fast, recover gracefully.',
     objectives: [
       'Explain cascading failure and why fail-fast matters',
       'Describe the three states: closed, open, and half-open',
@@ -560,7 +560,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's1',
         'One slow dependency drags everything down',
-        'When a dependency slows down, callers do not just fail — they wait. Each waiting call holds a thread, and threads run out. Soon the checkout service cannot serve anyone, even customers who never touch payments, because every thread is stuck waiting on the same slow payment service. The failure has cascaded: one bad dependency has taken down everything that depends on it. The fix is to stop calling the broken service before it drags the rest of the system with it.',
+        'When a dependency slows down, callers do not just fail: they wait. Each waiting call holds a thread, and threads run out. Soon the checkout service cannot serve anyone, even customers who never touch payments, because every thread is stuck waiting on the same slow payment service. The failure has cascaded: one bad dependency has taken down everything that depends on it. The fix is to stop calling the broken service before it drags the rest of the system with it.',
         [
           metric('Payment latency', '30', 's', 'bad'),
           metric('Checkout threads free', '0', undefined, 'bad'),
@@ -568,10 +568,10 @@ export const lessonsPartD: Record<string, Lesson> = {
         ],
         [
           'A slow payment service exhausts checkout’s threads',
-          'Customers who never touch payments fail too — the failure cascaded',
+          'Customers who never touch payments fail too: the failure cascaded',
         ],
         'Cascading failure is why timeouts alone are not enough: a timeout still lets every caller hammer a dying service, just for a shorter time.',
-        'A slow dependency does not fail alone — it takes its callers with it.',
+        'A slow dependency does not fail alone: it takes its callers with it.',
         {
           nodes: [
             node('user', 'user', 'Customers', 20, 150, { status: 'healthy', sublabel: 'Orders' }),
@@ -590,17 +590,17 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's2',
         'Closed: calls flow, failures are counted',
-        'A circuit breaker sits between a caller and a dependency, and in its normal closed state it simply lets calls through while counting failures. Every success resets the count; every failure adds to it. The breaker watches a rolling window — say, the last 20 calls — and as long as failures stay below the threshold, nothing changes. The system behaves exactly as it did before, with one new habit: it is now keeping score.',
+        'A circuit breaker sits between a caller and a dependency, and in its normal closed state it simply lets calls through while counting failures. Every success resets the count; every failure adds to it. The breaker watches a rolling window, say, the last 20 calls, and as long as failures stay below the threshold, nothing changes. The system behaves exactly as it did before, with one new habit: it is now keeping score.',
         [
           metric('Breaker state', 'Closed'),
-          metric('Failures in window', '6', 'of 20'),
+          metric('Failures in window', '6 of 20'),
           metric('Failure threshold', '50', '%'),
         ],
         [
           'A breaker is added between checkout and payments',
           'In the closed state it counts failures and lets calls through',
         ],
-        'The window needs a minimum number of calls before it can trip — otherwise two failures on a quiet night would open the breaker for no reason.',
+        'The window needs a minimum number of calls before it can trip: otherwise two failures on a quiet night would open the breaker for no reason.',
         'Closed means normal: calls flow, and the breaker keeps score.',
         {
           nodes: [
@@ -620,10 +620,10 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's3',
         'Open: stop calling and fail fast',
-        'When failures cross the threshold — for example, half of the last 20 calls failed — the breaker opens. From that moment, calls to the dependency are rejected immediately, without ever touching the network. The caller gets a fast failure it can handle with a fallback, and the struggling service gets a rest from new load. Opening the breaker trades a slow, cascading failure for a fast, contained one.',
+        'When failures cross the threshold, for example, half of the last 20 calls failed, the breaker opens. From that moment, calls to the dependency are rejected immediately, without ever touching the network. The caller gets a fast failure it can handle with a fallback, and the struggling service gets a rest from new load. Opening the breaker trades a slow, cascading failure for a fast, contained one.',
         [
           metric('Breaker state', 'Open', undefined, 'warn'),
-          metric('Failures in window', '10', 'of 20'),
+          metric('Failures in window', '10 of 20'),
           metric('Calls reaching payments', '0'),
         ],
         [
@@ -650,7 +650,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's4',
         'Half-open: one careful probe',
-        'An open breaker does not stay open forever. After a sleep window — thirty seconds, say — it moves to half-open and lets a single trial call through. If the trial succeeds, the breaker closes and normal traffic resumes. If it fails, the breaker opens again for another sleep window. The probe is deliberately small: one call tests the water instead of flooding a service that may only just be recovering.',
+        'An open breaker does not stay open forever. After a sleep window, thirty seconds, say, it moves to half-open and lets a single trial call through. If the trial succeeds, the breaker closes and normal traffic resumes. If it fails, the breaker opens again for another sleep window. The probe is deliberately small: one call tests the water instead of flooding a service that may only just be recovering.',
         [
           metric('Breaker state', 'Half-open'),
           metric('Sleep window', '30', 's'),
@@ -680,7 +680,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's5',
         'Tuning and fallbacks',
-        'Good breakers are tuned per dependency, because a search service and a payment service fail differently. Thresholds come from real failure rates, not guesses, and every breaker needs a fallback for the open state: cached data, a queued job for later, or a clear message to the user. And a breaker is not a retry — it is the opposite. Retries push more work at a struggling service; a breaker stops the pushing until the service can breathe.',
+        'Good breakers are tuned per dependency, because a search service and a payment service fail differently. Thresholds come from real failure rates, not guesses, and every breaker needs a fallback for the open state: cached data, a queued job for later, or a clear message to the user. And a breaker is not a retry: it is the opposite. Retries push more work at a struggling service; a breaker stops the pushing until the service can breathe.',
         [
           metric('Thresholds', 'Per dependency'),
           metric('Fallback', 'Cached data'),
@@ -691,7 +691,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'The open state serves a fallback instead of an error',
         ],
         'A breaker lives on the caller’s side, one per dependency: checkout’s breaker for payments knows nothing about search’s breaker for search.',
-        'A breaker is the opposite of a retry — it stops the pushing, not the trying.',
+        'A breaker is the opposite of a retry: it stops the pushing, not the trying.',
         {
           nodes: [
             node('server', 'server', 'Checkout', 20, 150, { status: 'healthy', sublabel: 'Uses fallback' }),
@@ -700,7 +700,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           ],
           edges: [
             edge('server', 'cache', 'Serves cached data'),
-            edge('server', 'service', 'Breaker open — no call'),
+            edge('server', 'service', 'Breaker open, no call'),
           ],
           activeNodeIds: ['server', 'cache'],
           activeEdgeIds: ['server->cache'],
@@ -741,7 +741,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's1',
         'One client can starve the rest',
-        'A service has a speed limit, and its users will find it. A bug that loops over an API, a scraper that never sleeps, or a launch-day crowd can all send far more requests than the service can handle. Without a limit, one heavy client starves every other client: latencies climb, queues grow, and the service falls over for everyone. Rate limiting is the guardrail — it caps how many requests each caller may make, so no single caller can spend the whole budget.',
+        'A service has a speed limit, and its users will find it. A bug that loops over an API, a scraper that never sleeps, or a launch-day crowd can all send far more requests than the service can handle. Without a limit, one heavy client starves every other client: latencies climb, queues grow, and the service falls over for everyone. Rate limiting is the guardrail: it caps how many requests each caller may make, so no single caller can spend the whole budget.',
         [
           metric('One client sending', '10,000', 'req/min', 'bad'),
           metric('Other clients affected', 'All', undefined, 'bad'),
@@ -749,7 +749,7 @@ export const lessonsPartD: Record<string, Lesson> = {
         ],
         [
           'One heavy client floods the API with 10,000 requests per minute',
-          'Every other client slows down with it — there is no limit',
+          'Every other client slows down with it: there is no limit',
         ],
         'Rate limiting is also a cost control: every request costs compute, and an unlimited API lets one caller run up the bill for everyone.',
         'Without a limit, one caller can spend the whole service’s budget.',
@@ -771,17 +771,17 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's2',
         'Fixed window: simple, with a sharp edge',
-        'The simplest limiter is a fixed window: allow 100 requests per minute, counted from the top of each minute. It is easy to build and easy to explain, but it has a sharp edge. A client can send 100 requests at 11:59:59 and 100 more at 12:00:01 — 200 requests in two seconds — because the counter resets at the boundary. For most products that burst is harmless, but a service that must never exceed its limit needs a smoother rule.',
+        'The simplest limiter is a fixed window: allow 100 requests per minute, counted from the top of each minute. It is easy to build and easy to explain, but it has a sharp edge. A client can send 100 requests at 11:59:59 and 100 more at 12:00:01, 200 requests in two seconds, because the counter resets at the boundary. For most products that burst is harmless, but a service that must never exceed its limit needs a smoother rule.',
         [
           metric('Limit', '100', 'req/min'),
-          metric('Burst across boundary', '200', 'req in 2 s', 'warn'),
+          metric('Burst across boundary', '200 req in 2 s', undefined, 'warn'),
           metric('Counter resets', 'Every minute'),
         ],
         [
           'A fixed window allows 100 requests per minute',
           'The counter resets at the minute boundary, letting 200 through in 2 seconds',
         ],
-        'A sliding window fixes the edge by counting the last 60 seconds at any moment instead of the current minute — smoother, but it needs more bookkeeping.',
+        'A sliding window fixes the edge by counting the last 60 seconds at any moment instead of the current minute: smoother, but it needs more bookkeeping.',
         'Fixed windows are simple; their reset boundary is the crack in the wall.',
         {
           nodes: [
@@ -801,7 +801,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's3',
         'Token bucket: bursts allowed, average enforced',
-        'A token bucket allows bursts while enforcing an average. Imagine a bucket that holds 100 tokens and refills at 10 per second. Each request spends one token; when the bucket is empty, requests wait or are refused. A client that has been quiet can spend its saved tokens in a burst of up to 100, but over a minute it can never exceed 600 requests — the refill rate sets the ceiling, and the bucket size sets the burst.',
+        'A token bucket allows bursts while enforcing an average. Imagine a bucket that holds 100 tokens and refills at 10 per second. Each request spends one token; when the bucket is empty, requests wait or are refused. A client that has been quiet can spend its saved tokens in a burst of up to 100, but over a minute it can never exceed 600 requests: the refill rate sets the ceiling, and the bucket size sets the burst.',
         [
           metric('Bucket capacity', '100', 'tokens'),
           metric('Refill rate', '10', 'tokens/s'),
@@ -831,7 +831,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's4',
         'Leaky bucket: smooth output',
-        'A leaky bucket is the mirror image: instead of saving up tokens, it smooths traffic out. Requests enter a queue and leave at a fixed rate — say, 10 per second — no matter how fast they arrived. A sudden burst waits in the queue rather than overwhelming the service, which is ideal when the downstream system needs a steady, predictable flow. The cost is latency: requests at the back of a full queue wait, and a queue that overflows must drop or reject them.',
+        'A leaky bucket is the mirror image: instead of saving up tokens, it smooths traffic out. Requests enter a queue and leave at a fixed rate, say, 10 per second, no matter how fast they arrived. A sudden burst waits in the queue rather than overwhelming the service, which is ideal when the downstream system needs a steady, predictable flow. The cost is latency: requests at the back of a full queue wait, and a queue that overflows must drop or reject them.',
         [
           metric('Outflow rate', '10', 'req/s'),
           metric('Burst handling', 'Queued'),
@@ -842,7 +842,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'A burst waits instead of overwhelming the service',
         ],
         'Token bucket and leaky bucket are often confused: the token bucket limits how fast requests may arrive in bursts, while the leaky bucket controls how fast they leave.',
-        'A leaky bucket turns a spike into a steady stream — at the cost of waiting.',
+        'A leaky bucket turns a spike into a steady stream, at the cost of waiting.',
         {
           nodes: [
             node('client', 'client', 'Bursty Client', 20, 150, { status: 'healthy', sublabel: 'Spike' }),
@@ -861,7 +861,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's5',
         'Fairness and telling the client',
-        'Limits should be fair, and callers should be able to see them. A limit per API key or per user is fairer than one per IP address, which can punish a whole office behind one address. Tiers are common: free accounts get fewer requests than paying ones. And the service should answer a refused request with HTTP 429 and a Retry-After header, plus headers showing the limit and how many requests remain — a client that can read its budget can pace itself instead of guessing.',
+        'Limits should be fair, and callers should be able to see them. A limit per API key or per user is fairer than one per IP address, which can punish a whole office behind one address. Tiers are common: free accounts get fewer requests than paying ones. And the service should answer a refused request with HTTP 429 and a Retry-After header, plus headers showing the limit and how many requests remain: a client that can read its budget can pace itself instead of guessing.',
         [
           metric('Free tier', '100', 'req/min'),
           metric('Paying tier', '10,000', 'req/min'),
@@ -871,7 +871,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Limits are set per API key, with higher tiers for paying users',
           'Refused requests answer 429 with a Retry-After header',
         ],
-        'Enforce limits at the gateway for the whole system and again inside a service for its own expensive operations — the two layers protect different things.',
+        'Enforce limits at the gateway for the whole system and again inside a service for its own expensive operations: the two layers protect different things.',
         'A limit a client can read is a limit a client can respect.',
         {
           nodes: [
@@ -922,16 +922,16 @@ export const lessonsPartD: Record<string, Lesson> = {
       {
         name: 'Availability in series',
         expression: 'A_total = A₁ × A₂',
-        note: 'Two components at 99.9% each, one depending on the other, give 0.999 × 0.999 = 0.998, or 99.8% — a chain is only as strong as its weakest link, which is why redundancy runs in parallel instead.',
+        note: 'Two components at 99.9% each, one depending on the other, give 0.999 × 0.999 = 0.998, or 99.8%: a chain is only as strong as its weakest link, which is why redundancy runs in parallel instead.',
       },
     ],
     steps: [
       step(
         's1',
         'Everything fails eventually',
-        'Every component fails eventually: disks die, servers crash, networks partition, and whole data centres lose power. Fault tolerance is the discipline of assuming that, and designing so that no single failure stops the system. The first step is to name the single points of failure — the one database, the one load balancer, the one region — and then remove them one by one until every critical path has a spare.',
+        'Every component fails eventually: disks die, servers crash, networks partition, and whole data centres lose power. Fault tolerance is the discipline of assuming that, and designing so that no single failure stops the system. The first step is to name the single points of failure, the one database, the one load balancer, the one region, and then remove them one by one until every critical path has a spare.',
         [
-          metric('Single points of failure', '1', 'database'),
+          metric('Single points of failure', '1'),
           metric('Copies of the data', '1'),
           metric('If it dies', 'Everything stops', undefined, 'bad'),
         ],
@@ -940,7 +940,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Fault tolerance starts by naming every such point',
         ],
         'A single point of failure is not always a machine: one person who alone knows how to deploy, or one vendor for a critical service, counts just as much.',
-        'Design as if failure is certain — because over a long enough run, it is.',
+        'Design as if failure is certain, because over a long enough run, it is.',
         {
           nodes: [
             node('user', 'user', 'Users', 20, 150, { status: 'healthy', sublabel: 'Requests' }),
@@ -959,7 +959,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's2',
         'Redundancy: a spare ready to take over',
-        'Redundancy means keeping a spare ready. In active-passive redundancy, one copy serves traffic while a standby waits, taking over only when the primary fails — simple, but the standby sits idle and the takeover takes time. In active-active redundancy, both copies serve traffic at once, so a failure just shifts load to the survivor with no takeover at all. Active-active costs more to run, but it is faster to recover and easier to test, because the spare is always in use.',
+        'Redundancy means keeping a spare ready. In active-passive redundancy, one copy serves traffic while a standby waits, taking over only when the primary fails: simple, but the standby sits idle and the takeover takes time. In active-active redundancy, both copies serve traffic at once, so a failure just shifts load to the survivor with no takeover at all. Active-active costs more to run, but it is faster to recover and easier to test, because the spare is always in use.',
         [
           metric('Servers', '2'),
           metric('Mode', 'Active-active'),
@@ -1002,7 +1002,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           'The second copy moves to a different availability zone',
           'One zone failing can no longer take both copies',
         ],
-        'Cross-zone traffic costs more and adds latency, so copies are usually placed close — different zones in one region — unless the system must survive a whole region failing.',
+        'Cross-zone traffic costs more and adds latency, so copies are usually placed close, different zones in one region, unless the system must survive a whole region failing.',
         'A spare that shares fate with the original is not a spare.',
         {
           nodes: [
@@ -1024,7 +1024,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's4',
         'Graceful degradation: less, not nothing',
-        'When part of a system fails, the rest should do less — not nothing. A shop whose recommendation service is down can still show products and take orders, just without personalised suggestions. A feed that cannot load fresh posts can serve cached ones with a note that they are stale. This is graceful degradation: shedding the nice-to-have features so the must-have ones keep working, and telling the user honestly what is missing.',
+        'When part of a system fails, the rest should do less: not nothing. A shop whose recommendation service is down can still show products and take orders, just without personalised suggestions. A feed that cannot load fresh posts can serve cached ones with a note that they are stale. This is graceful degradation: shedding the nice-to-have features so the must-have ones keep working, and telling the user honestly what is missing.',
         [
           metric('Recommendations', 'Down', undefined, 'warn'),
           metric('Checkout', 'Working', undefined, 'good'),
@@ -1034,8 +1034,8 @@ export const lessonsPartD: Record<string, Lesson> = {
           'The recommendation service fails',
           'Checkout keeps working and the feed serves cached posts',
         ],
-        'Decide the shedding order in advance: which features may be dropped, in which order, and who decides — because that decision should never be made during an outage.',
-        'When something fails, do less — not nothing.',
+        'Decide the shedding order in advance: which features may be dropped, in which order, and who decides, because that decision should never be made during an outage.',
+        'When something fails, do less: not nothing.',
         {
           nodes: [
             node('user', 'user', 'Users', 20, 150, { status: 'healthy', sublabel: 'Orders work' }),
@@ -1045,7 +1045,7 @@ export const lessonsPartD: Record<string, Lesson> = {
           ],
           edges: [
             edge('user', 'server', 'Orders work'),
-            edge('server', 'service', 'Skipped — degraded'),
+            edge('server', 'service', 'Skipped, degraded'),
             edge('server', 'cache', 'Serves cached posts'),
           ],
           activeNodeIds: ['server', 'cache'],
@@ -1056,7 +1056,7 @@ export const lessonsPartD: Record<string, Lesson> = {
       step(
         's5',
         'Five nines: the math of uptime',
-        'Availability is measured in nines, and each nine costs more than the last. Three nines — 99.9% uptime — allows about 8.8 hours of downtime a year; five nines — 99.999% — allows about 5.3 minutes. That last gap is the expensive one: it needs redundancy everywhere, fast automated failover, and practised recovery. Most products do not need five nines. Choose the target from what users actually lose during an outage, not from how impressive the number sounds.',
+        'Availability is measured in nines, and each nine costs more than the last. Three nines, 99.9% uptime, allows about 8.8 hours of downtime a year; five nines, 99.999%, allows about 5.3 minutes. That last gap is the expensive one: it needs redundancy everywhere, fast automated failover, and practised recovery. Most products do not need five nines. Choose the target from what users actually lose during an outage, not from how impressive the number sounds.',
         [
           metric('99.9% uptime', '8.8', 'h downtime/yr'),
           metric('99.999% uptime', '5.26', 'min downtime/yr'),
@@ -1066,11 +1066,11 @@ export const lessonsPartD: Record<string, Lesson> = {
           'Availability targets are converted into downtime budgets',
           'Five nines allows about 5.26 minutes of downtime per year',
         ],
-        'Downtime budgets are spent on deploys and maintenance too, not just failures — a target of five nines leaves almost no room for either.',
+        'Downtime budgets are spent on deploys and maintenance too, not just failures: a target of five nines leaves almost no room for either.',
         'Pick the nines from what an outage costs, not from how the number sounds.',
         {
           nodes: [
-            node('server', 'server', 'App', 20, 150, { status: 'healthy', sublabel: '99.999%' }),
+            node('server', 'server', 'App Server', 20, 150, { status: 'healthy', sublabel: '99.999%' }),
             node('db', 'db', 'Replicated DB', 280, 150, { status: 'healthy', sublabel: '99.999%' }),
             node('user', 'user', 'Users', 520, 150, { status: 'healthy', sublabel: '5.26 min down/yr' }),
           ],
