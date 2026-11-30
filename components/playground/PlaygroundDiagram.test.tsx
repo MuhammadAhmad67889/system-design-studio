@@ -214,3 +214,50 @@ describe("PlaygroundDiagram fit and focus", () => {
     expect(parts[1]! + parts[3]! / 2).toBeCloseTo(270);
   });
 });
+
+describe("PlaygroundDiagram drag to pan", () => {
+  it("pans the view when dragged, after zooming in", () => {
+    renderForTopology(defaultPlaygroundTopology());
+    const svg = screen.getByTestId("playground-diagram");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const before = svg.getAttribute("viewBox")!;
+    fireEvent.pointerDown(svg, { clientX: 300, clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 200, clientY: 200, pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    expect(svg.getAttribute("viewBox")).not.toBe(before);
+  });
+
+  it("a drag that ends on a node does not also focus that node", () => {
+    renderForTopology(defaultPlaygroundTopology());
+    const svg = screen.getByTestId("playground-diagram");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const afterZoom = svg.getAttribute("viewBox")!;
+    // Drag across the Database node, then let the click through.
+    fireEvent.pointerDown(svg, { clientX: 400, clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 200, clientY: 200, pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    const afterDrag = svg.getAttribute("viewBox")!;
+    expect(afterDrag).not.toBe(afterZoom);
+    fireEvent.click(screen.getByTestId("diagram-node-db"));
+    // The click after the drag is ignored: the view stays panned,
+    // it does not jump to the 300-wide focus view.
+    expect(svg.getAttribute("viewBox")).toBe(afterDrag);
+  });
+
+  it("a plain tap on a node still focuses it after a drag elsewhere", () => {
+    renderForTopology(defaultPlaygroundTopology());
+    const svg = screen.getByTestId("playground-diagram");
+    fireEvent.pointerDown(svg, { clientX: 300, clientY: 100, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 200, clientY: 100, pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    // A real tap starts with its own pointerdown, which clears the
+    // drag flag — so the tap focuses the node as usual.
+    const node = screen.getByTestId("diagram-node-db");
+    fireEvent.pointerDown(node, { clientX: 400, clientY: 200, pointerId: 2 });
+    fireEvent.pointerUp(node, { pointerId: 2 });
+    fireEvent.click(node);
+    const parts = svg.getAttribute("viewBox")!.split(" ").map(Number);
+    expect(parts[2]).toBeCloseTo(300);
+    expect(parts[0]! + parts[2]! / 2).toBeCloseTo(445);
+  });
+});

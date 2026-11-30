@@ -377,6 +377,24 @@ describe("DiagramCanvas", () => {
   });
 });
 
+describe("DiagramCanvas mobile layout", () => {
+  it("does not force a 600px minimum width that crops the diagram on a phone", () => {
+    render(<DiagramCanvas diagram={diagram} playing={false} />);
+    const svg = screen.getByTestId("lesson-diagram");
+    expect(svg.getAttribute("class")).not.toContain("min-w-[600px]");
+    expect(svg.getAttribute("class")).toContain("w-full");
+  });
+
+  it("gives the zoom controls a touch-sized height", () => {
+    render(<DiagramCanvas diagram={diagram} playing={false} />);
+    for (const name of ["Zoom in", "Zoom out", "Reset view"]) {
+      expect(
+        screen.getByRole("button", { name }).getAttribute("class"),
+      ).toContain("min-h-10");
+    }
+  });
+});
+
 describe("DiagramCanvas zoom and pan", () => {
   it("zooms in on the Zoom in button and back out with Reset view", () => {
     render(<DiagramCanvas diagram={diagram} playing={false} />);

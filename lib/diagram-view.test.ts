@@ -4,6 +4,8 @@ import {
   fitViewBox,
   focusViewBox,
   MIN_VIEWBOX_WIDTH,
+  NARROW_CANVAS_MAX_WIDTH,
+  narrowStartViewBox,
   panViewBox,
   viewBoxAttr,
   zoomViewBox,
@@ -84,6 +86,77 @@ describe("focusViewBox", () => {
   it("never focuses wider than the content", () => {
     const focused = focusViewBox(CONTENT, 360, 200, 5000, CONTENT);
     expect(focused.w).toBe(720);
+  });
+});
+
+describe("narrowStartViewBox", () => {
+  const centres = [
+    { x: 95, y: 200 },
+    { x: 355, y: 200 },
+    { x: 595, y: 200 },
+  ];
+
+  it("centres on the first node at the canvas width on a phone", () => {
+    const start = narrowStartViewBox({
+      containerWidth: 324,
+      nodeCenters: centres,
+      fullView: CONTENT,
+    });
+    expect(start).not.toBeNull();
+    // Labels render at full size: viewBox width equals the canvas width.
+    expect(start!.w).toBeCloseTo(324);
+    // The first node's centre sits in the middle of the view.
+    expect(start!.x + start!.w / 2).toBeCloseTo(95);
+    expect(start!.y + start!.h / 2).toBeCloseTo(200);
+  });
+
+  it("keeps the fitted view on a wide canvas", () => {
+    expect(
+      narrowStartViewBox({
+        containerWidth: NARROW_CANVAS_MAX_WIDTH,
+        nodeCenters: centres,
+        fullView: CONTENT,
+      }),
+    ).toBeNull();
+    expect(
+      narrowStartViewBox({
+        containerWidth: 1280,
+        nodeCenters: centres,
+        fullView: CONTENT,
+      }),
+    ).toBeNull();
+  });
+
+  it("keeps the fitted view with no usable width or no nodes", () => {
+    expect(
+      narrowStartViewBox({
+        containerWidth: 0,
+        nodeCenters: centres,
+        fullView: CONTENT,
+      }),
+    ).toBeNull();
+    expect(
+      narrowStartViewBox({
+        containerWidth: 324,
+        nodeCenters: [],
+        fullView: CONTENT,
+      }),
+    ).toBeNull();
+  });
+
+  it("picks the leftmost node, topmost on a tie", () => {
+    const start = narrowStartViewBox({
+      containerWidth: 324,
+      nodeCenters: [
+        { x: 355, y: 100 },
+        { x: 95, y: 200 },
+        { x: 95, y: 100 },
+      ],
+      fullView: CONTENT,
+    });
+    expect(start).not.toBeNull();
+    expect(start!.x + start!.w / 2).toBeCloseTo(95);
+    expect(start!.y + start!.h / 2).toBeCloseTo(100);
   });
 });
 

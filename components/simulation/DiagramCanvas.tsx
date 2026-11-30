@@ -26,6 +26,7 @@ import type {
   DiagramNode,
 } from "@/lib/types";
 import {
+  narrowStartViewBox,
   panViewBox,
   viewBoxAttr,
   ZOOM_STEP,
@@ -146,12 +147,34 @@ export function DiagramCanvas({
   speed = 1,
 }: DiagramCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const wrapRef = useRef<HTMLDivElement | null>(null);
   // Zoom and pan live in the viewBox: shrinking it zooms in,
   // moving it pans. The full diagram is 720x400; the content
   // bounds for clamping are the same rectangle.
   const fullView: ViewBox = { x: 0, y: 0, w: 720, h: 400 };
   const [viewBox, setViewBox] = useState<ViewBox>(fullView);
   const dragRef = useRef<{ x: number; y: number } | null>(null);
+
+  // On a phone the whole diagram cannot fit and stay readable, so
+  // start zoomed in on the first node instead of a cropped
+  // overview. Runs once, on mount: the wrapper's width is layout,
+  // so it is only known in the browser, never during the server
+  // render. Later steps keep whatever view the learner has panned
+  // to; Reset view still shows the whole diagram.
+  useEffect(() => {
+    const wrap = wrapRef.current;
+    if (!wrap) return;
+    const start = narrowStartViewBox({
+      containerWidth: wrap.clientWidth,
+      nodeCenters: diagram.nodes.map((node) => ({
+        x: node.x + HALF_WIDTH,
+        y: node.y + HALF_HEIGHT,
+      })),
+      fullView,
+    });
+    if (start) setViewBox(start);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   // The scroll wheel zooms around the pointer. React's wheel
   // handler is passive, so the native listener below owns it
@@ -286,7 +309,7 @@ export function DiagramCanvas({
           type="button"
           onClick={() => zoomAtCentre(1 / ZOOM_STEP)}
           aria-label="Zoom out"
-          className="rounded-md border border-line px-2 py-1 text-sm"
+          className="min-h-10 rounded-md border border-line px-2 py-1 text-sm"
         >
           −
         </button>
@@ -297,22 +320,22 @@ export function DiagramCanvas({
           type="button"
           onClick={() => zoomAtCentre(ZOOM_STEP)}
           aria-label="Zoom in"
-          className="rounded-md border border-line px-2 py-1 text-sm"
+          className="min-h-10 rounded-md border border-line px-2 py-1 text-sm"
         >
           +
         </button>
         <button
           type="button"
           onClick={() => setViewBox(fullView)}
-          className="rounded-md border border-line px-2 py-1 text-sm"
+          className="min-h-10 rounded-md border border-line px-2 py-1 text-sm"
         >
           Reset view
         </button>
         <span className="text-xs text-muted">
-          Drag to pan, scroll to zoom.
+          Drag to pan · zoom with +/− or scroll.
         </span>
       </div>
-      <div className="overflow-x-auto">
+      <div ref={wrapRef} className="overflow-x-auto">
         <svg
           ref={svgRef}
           viewBox={viewBoxAttr(viewBox)}
@@ -324,7 +347,7 @@ export function DiagramCanvas({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
           style={{ touchAction: "none", cursor: "grab" }}
-          className="block h-auto w-full min-w-[600px] rounded-lg border border-line bg-raised"
+          className="block h-auto w-full rounded-lg border border-line bg-raised"
         >
           <defs>
             <marker

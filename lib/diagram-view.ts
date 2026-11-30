@@ -89,6 +89,37 @@ export function focusViewBox(
   );
 }
 
+/** A canvas at least this wide fits the whole diagram, so it starts fitted. */
+export const NARROW_CANVAS_MAX_WIDTH = 640;
+
+/**
+ * The starting view for a diagram on a narrow canvas (a phone):
+ * centre on the first node — leftmost, topmost on a tie, the start
+ * of the path — at the canvas's own width, so labels render at
+ * full size and the learner pans to the rest. Returns null on a
+ * wide canvas or with no usable width, where the caller keeps the
+ * fitted view. Same rule as the lab canvases (see lib/lab-viewport):
+ * legibility first, overview one tap away (Fit / Reset view).
+ */
+export function narrowStartViewBox(args: {
+  containerWidth: number;
+  nodeCenters: { x: number; y: number }[];
+  fullView: ViewBox;
+}): ViewBox | null {
+  const { containerWidth, nodeCenters, fullView } = args;
+  if (
+    containerWidth <= 0 ||
+    containerWidth >= NARROW_CANVAS_MAX_WIDTH ||
+    nodeCenters.length === 0
+  ) {
+    return null;
+  }
+  const first = nodeCenters.reduce((best, node) =>
+    node.x < best.x || (node.x === best.x && node.y < best.y) ? node : best,
+  );
+  return focusViewBox(fullView, first.x, first.y, containerWidth, fullView);
+}
+
 /**
  * Keep a viewBox inside the content: the width never exceeds the
  * content, and the view never wanders so far that the content is

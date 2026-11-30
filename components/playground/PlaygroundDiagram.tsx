@@ -19,6 +19,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   focusViewBox,
+  narrowStartViewBox,
+  panViewBox,
   viewBoxAttr,
   ZOOM_STEP,
   zoomViewBox,
@@ -90,6 +92,80 @@ export function PlaygroundDiagram({
   const [focusNodeId, setFocusNodeId] = useState<string>(
     viewModel.nodes[0]?.id ?? "",
   );
+  // Drag-to-pan state: the pointer's last position, and whether it
+  // moved far enough to count as a drag. A drag that ends on a node
+  // must not also focus that node, so the click after a drag is
+  // ignored (see ignoreClickRef below).
+  const dragRef = useRef<{ x: number; y: number; moved: boolean } | null>(
+    null,
+  );
+  const ignoreClickRef = useRef(false);
+
+  // On a phone the whole topology cannot fit and stay readable, so
+  // start zoomed in on the first node instead of a tiny overview.
+  // Runs once, on mount: the svg's width is layout, so it is only
+  // known in the browser, never during the server render. Reset view
+  // (Fit to view) still shows the whole topology.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const start = narrowStartViewBox({
+      containerWidth: svg.getBoundingClientRect().width,
+      nodeCenters: viewModel.nodes.map((node) => ({
+        x: node.x + NODE_WIDTH / 2,
+        y: node.y + NODE_HEIGHT / 2,
+      })),
+      fullView,
+    });
+    if (start) setViewBox(start);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
+    dragRef.current = { x: event.clientX, y: event.clientY, moved: false };
+    ignoreClickRef.current = false;
+  };
+
+  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    const last = dragRef.current;
+    const svg = svgRef.current;
+    if (!last || !svg) return;
+    if (Math.hypot(event.clientX - last.x, event.clientY - last.y) > 6) {
+      last.moved = true;
+    }
+    const rect = svg.getBoundingClientRect();
+    // jsdom reports no layout size; fall back to the viewBox size
+    // so a drag still pans in tests.
+    const rectWidth = rect.width > 0 ? rect.width : fullView.w;
+    const rectHeight = rect.height > 0 ? rect.height : fullView.h;
+    const dx = event.clientX - last.x;
+    const dy = event.clientY - last.y;
+    dragRef.current = { x: event.clientX, y: event.clientY, moved: last.moved };
+    setViewBox((current) =>
+      panViewBox(
+        current,
+        (-dx * current.w) / rectWidth,
+        (-dy * current.h) / rectHeight,
+        fullView,
+      ),
+    );
+  };
+
+  const onPointerUp = () => {
+    // No pointer capture here (unlike the lesson diagrams): capture
+    // would retarget the tap's click to the svg and break tap-to-
+    // focus on the nodes. A mouse drag that leaves the svg just ends.
+    if (dragRef.current?.moved) ignoreClickRef.current = true;
+    dragRef.current = null;
+  };
+
+  const onNodeClick = (nodeId: string) => {
+    if (ignoreClickRef.current) {
+      ignoreClickRef.current = false;
+      return;
+    }
+    focusNode(nodeId);
+  };
 
   const focusNode = (nodeId: string) => {
     const node = viewModel.nodes.find((item) => item.id === nodeId);
@@ -176,7 +252,7 @@ export function PlaygroundDiagram({
           type="button"
           onClick={() => zoomAtCentre(1 / ZOOM_STEP)}
           aria-label="Zoom out"
-          className="rounded-md border border-line px-2 py-1 text-sm"
+          className="min-h-10 rounded-md border border-line px-2 py-1 text-sm"
         >
           −
         </button>
@@ -187,14 +263,14 @@ export function PlaygroundDiagram({
           type="button"
           onClick={() => zoomAtCentre(ZOOM_STEP)}
           aria-label="Zoom in"
-          className="rounded-md border border-line px-2 py-1 text-sm"
+          className="min-h-10 rounded-md border border-line px-2 py-1 text-sm"
         >
           +
         </button>
         <button
           type="button"
           onClick={() => setViewBox(fullView)}
-          className="rounded-md border border-line px-2 py-1 text-sm"
+          className="min-h-10 rounded-md border border-line px-2 py-1 text-sm"
         >
           Fit to view
         </button>
@@ -204,7 +280,7 @@ export function PlaygroundDiagram({
             id="diagram-focus-node"
             value={focusNodeId}
             onChange={(event) => setFocusNodeId(event.target.value)}
-            className="rounded-md border border-line bg-surface px-1 py-1 text-sm"
+            className="min-h-10 rounded-md border border-line bg-surface px-1 py-1 text-sm"
           >
             {viewModel.nodes.map((node) => (
               <option key={node.id} value={node.id}>
@@ -216,10 +292,13 @@ export function PlaygroundDiagram({
         <button
           type="button"
           onClick={() => focusNode(focusNodeId)}
-          className="rounded-md border border-line px-2 py-1 text-sm"
+          className="min-h-10 rounded-md border border-line px-2 py-1 text-sm"
         >
           Focus node
         </button>
+        <span className="text-xs text-muted">
+          Drag the diagram to pan.
+        </span>
       </div>
       <svg
         ref={svgRef}
@@ -227,6 +306,12 @@ export function PlaygroundDiagram({
         role="img"
         aria-label={caption}
         data-testid="playground-diagram"
+        onPointerDown={onPointerDown}
+        onPointerMove={onPointerMove}
+        onPointerUp={onPointerUp}
+        onPointerCancel={onPointerUp}
+        onPointerLeave={onPointerUp}
+        style={{ touchAction: "none", cursor: "grab" }}
         className="block h-auto w-full rounded-lg border border-line bg-raised"
       >
         <defs>
@@ -317,7 +402,7 @@ export function PlaygroundDiagram({
           return (
             <g
               key={node.id}
-              onClick={() => focusNode(node.id)}
+              onClick={() => onNodeClick(node.id)}
               style={{ cursor: "pointer" }}
               data-testid={`diagram-node-${node.id}`}
             >
