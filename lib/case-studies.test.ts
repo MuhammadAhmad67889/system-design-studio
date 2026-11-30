@@ -8,14 +8,24 @@ import { caseStudies, caseStudyDiagrams } from '@/data/case-studies';
  */
 
 describe('case studies', () => {
-  it('has the URL shortener and the chat application', () => {
+  it('has 12 studies: the original 2 plus the 10 Phase 6 studies', () => {
     expect(caseStudies.map((study) => study.id)).toEqual([
       'url-shortener',
       'chat-application',
+      'video-sharing',
+      'live-streaming',
+      'messaging',
+      'ride-sharing',
+      'social-network',
+      'e-commerce',
+      'realtime-chat',
+      'file-storage',
+      'file-sync',
+      'social-feed',
     ]);
   });
 
-  it('gives every study non-empty requirements, estimates, apis, data model, architecture, trade-offs, and bottlenecks', () => {
+  it('gives every study all 12 sections, non-empty', () => {
     for (const study of caseStudies) {
       expect(study.requirements.length).toBeGreaterThan(0);
       expect(study.estimates.length).toBeGreaterThan(0);
@@ -24,10 +34,41 @@ describe('case studies', () => {
       expect(study.architecture.length).toBeGreaterThan(0);
       expect(study.tradeoffs.length).toBeGreaterThan(0);
       expect(study.bottlenecks.length).toBeGreaterThan(0);
+      expect(study.nonFunctionalRequirements.length).toBeGreaterThan(0);
+      for (const group of study.nonFunctionalRequirements) {
+        expect(group.category.trim().length).toBeGreaterThan(0);
+        expect(group.items.length).toBeGreaterThan(0);
+      }
+      expect(study.failureScenarios.length).toBeGreaterThanOrEqual(3);
+      for (const row of study.failureScenarios) {
+        expect(row.scenario.trim().length).toBeGreaterThan(0);
+        expect(row.impact.trim().length).toBeGreaterThan(0);
+        expect(row.mitigation.trim().length).toBeGreaterThan(0);
+      }
+      expect(study.scalingStrategies.length).toBeGreaterThanOrEqual(3);
+      for (const row of study.scalingStrategies) {
+        expect(row.trigger.trim().length).toBeGreaterThan(0);
+        expect(row.approach.trim().length).toBeGreaterThan(0);
+      }
+      expect(study.costConsiderations.length).toBeGreaterThanOrEqual(3);
+      for (const row of study.costConsiderations) {
+        expect(row.driver.trim().length).toBeGreaterThan(0);
+        expect(row.tradeoff.trim().length).toBeGreaterThan(0);
+      }
       for (const row of study.tradeoffs) {
         expect(row.choice.trim().length).toBeGreaterThan(0);
         expect(row.pro.trim().length).toBeGreaterThan(0);
         expect(row.con.trim().length).toBeGreaterThan(0);
+      }
+    }
+  });
+
+  it('keeps prices out of the cost sections: drivers in words, never figures', () => {
+    // No currency symbols, no "per month" prices, no dollar amounts.
+    const pricePattern = /\$\s?\d|USD|per month|€|£/;
+    for (const study of caseStudies) {
+      for (const row of study.costConsiderations) {
+        expect(`${row.driver} ${row.tradeoff}`).not.toMatch(pricePattern);
       }
     }
   });

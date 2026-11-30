@@ -19,8 +19,9 @@ import { followingLesson, previousLesson } from "@/lib/progress";
 import { useProgressStore } from "@/store/progress-store";
 import { useSimulationStore } from "@/store/simulation-store";
 import { SimulationPlayer } from "@/components/simulation/SimulationPlayer";
-import { CourseSidebar } from "@/components/learn/CourseSidebar";
+import { LessonProgressCard } from "@/components/learn/LessonProgressCard";
 import { LittlesLawWidget } from "@/components/learn/LittlesLawWidget";
+import { KnowledgeCheck } from "@/components/learn/KnowledgeCheck";
 import { MobileDrawer } from "@/components/layout/MobileDrawer";
 import { Button } from "@/components/ui/Button";
 import { Badge, difficultyTone } from "@/components/ui/Badge";
@@ -76,7 +77,7 @@ export function LessonView({ lessonId }: LessonViewProps) {
   return (
     <div className="mx-auto flex w-full max-w-5xl gap-8 px-4 py-10 sm:px-6">
       <div className="hidden lg:block">
-        <CourseSidebar activeLessonId={lesson.id} />
+        <LessonProgressCard />
       </div>
 
       <MobileDrawer open={drawerOpen} onClose={() => setDrawerOpen(false)} />
@@ -289,6 +290,117 @@ export function LessonView({ lessonId }: LessonViewProps) {
                 <p className="mt-2 leading-relaxed text-muted">
                   {lesson.summary}
                 </p>
+              </section>
+            ) : null}
+
+            {/* Phase 6 extras: each section renders only when the
+            lesson carries it. A lesson without a field shows nothing
+            here, never placeholder text. */}
+            {lesson.simulationScenario && lesson.simulationBlurb ? (
+              <section aria-label="Try it in the Playground" className="mt-8">
+                <Card className="border-ink bg-leaf/40 p-5">
+                  <h2 className="text-lg font-bold">Try it in the Playground</h2>
+                  <p className="mt-2 text-sm leading-relaxed sm:text-base">
+                    {lesson.simulationBlurb}
+                  </p>
+                  <Button
+                    href={`/playground?scenario=${lesson.simulationScenario}`}
+                    className="mt-4"
+                  >
+                    Open the Playground
+                  </Button>
+                </Card>
+              </section>
+            ) : null}
+
+            {lesson.simpleExplanation || lesson.technicalExplanation ? (
+              <section aria-label="Two ways to say it" className="mt-8 space-y-4">
+                <h2 className="text-lg font-bold">Two ways to say it</h2>
+                {lesson.simpleExplanation ? (
+                  <Card className="p-5">
+                    <h3 className="font-bold">In plain words</h3>
+                    <p className="mt-2 text-sm leading-relaxed sm:text-base">
+                      {lesson.simpleExplanation}
+                    </p>
+                  </Card>
+                ) : null}
+                {lesson.technicalExplanation ? (
+                  <Card className="p-5">
+                    <h3 className="font-bold">In technical terms</h3>
+                    <p className="mt-2 text-sm leading-relaxed sm:text-base">
+                      {lesson.technicalExplanation}
+                    </p>
+                  </Card>
+                ) : null}
+              </section>
+            ) : null}
+
+            {lesson.advantages || lesson.disadvantages ? (
+              <section aria-label="Trade-offs" className="mt-8">
+                <h2 className="text-lg font-bold">Trade-offs</h2>
+                <div className="mt-3 grid gap-4 sm:grid-cols-2">
+                  {lesson.advantages && lesson.advantages.length > 0 ? (
+                    <Card className="p-5">
+                      <h3 className="font-bold">Advantages</h3>
+                      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted sm:text-base">
+                        {lesson.advantages.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </Card>
+                  ) : null}
+                  {lesson.disadvantages && lesson.disadvantages.length > 0 ? (
+                    <Card className="p-5">
+                      <h3 className="font-bold">Disadvantages</h3>
+                      <ul className="mt-2 list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted sm:text-base">
+                        {lesson.disadvantages.map((item) => (
+                          <li key={item}>{item}</li>
+                        ))}
+                      </ul>
+                    </Card>
+                  ) : null}
+                </div>
+              </section>
+            ) : null}
+
+            {lesson.commonMistakes && lesson.commonMistakes.length > 0 ? (
+              <section aria-label="Common mistakes" className="mt-8">
+                <h2 className="text-lg font-bold">Common mistakes</h2>
+                <Card className="mt-3 p-5">
+                  <ul className="list-disc space-y-1 pl-5 text-sm leading-relaxed text-muted sm:text-base">
+                    {lesson.commonMistakes.map((item) => (
+                      <li key={item}>{item}</li>
+                    ))}
+                  </ul>
+                </Card>
+              </section>
+            ) : null}
+
+            {lesson.knowledgeCheck ? (
+              <section aria-label="Knowledge check" className="mt-8">
+                <KnowledgeCheck check={lesson.knowledgeCheck} />
+              </section>
+            ) : null}
+
+            {lesson.practicalExercise ? (
+              <section aria-label="Practical exercise" className="mt-8">
+                <Card className="p-5">
+                  <h2 className="text-lg font-bold">
+                    Try it yourself: {lesson.practicalExercise.title}
+                  </h2>
+                  <p className="mt-2 text-sm leading-relaxed sm:text-base">
+                    {lesson.practicalExercise.task}
+                  </p>
+                  <ol className="mt-3 list-decimal space-y-1 pl-5 text-sm leading-relaxed text-muted sm:text-base">
+                    {lesson.practicalExercise.steps.map((stepItem) => (
+                      <li key={stepItem}>{stepItem}</li>
+                    ))}
+                  </ol>
+                  <p className="mt-3 text-sm leading-relaxed sm:text-base">
+                    <strong>Done when: </strong>
+                    {lesson.practicalExercise.successCriteria}
+                  </p>
+                </Card>
               </section>
             ) : null}
 

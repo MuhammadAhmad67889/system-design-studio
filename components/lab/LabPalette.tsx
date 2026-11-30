@@ -3,322 +3,148 @@
 /*
  * Design Lab palette: the draggable component cards, grouped by category.
  *
- * The palette data lives here because the canvas and the properties
- * panel both need it — the canvas resolves a dropped card to its
- * defaults, and the properties panel looks up a node's icon and tint.
+ * The palette data lives in lib/palette-data.ts, shared with the
+ * canvas, the properties panel, and the assistant — the canvas
+ * resolves a dropped card to its defaults, and the properties
+ * panel looks up a node's icon and tint.
  * A node keeps its kind and label in its own data, so the lookup is
  * best-effort: if a label was renamed, the canvas falls back to the
  * defaults for that kind.
+ *
+ * The list follows the named components from the 2.0 brief: every
+ * item has its own node kind, so two items are never told apart by
+ * label alone. The cloud group holds one generic educational
+ * representation of a cloud region — no vendor names, no vendor
+ * logos. Capacities are structured numbers with a unit, matching
+ * the node config the inspector edits.
  */
 
 import { useState } from "react";
 import {
   Activity,
+  Archive,
+  ArrowLeftRight,
+  BadgeCheck,
+  BellRing,
   Boxes,
   ChevronDown,
   ChevronUp,
   Cloud,
+  CloudLightning,
+  Cog,
   Container,
+  Copy,
+  Cpu,
   Database,
   DatabaseZap,
   DoorOpen,
+  FileLock,
   FileText,
+  Fingerprint,
+  Folder,
+  Gauge,
   GitBranch,
   Globe,
   HardDrive,
+  Inbox,
   KeyRound,
+  Layers,
   ListOrdered,
+  Lock,
+  LockKeyhole,
   MessagesSquare,
   Network,
+  Package,
   Plus,
+  Rabbit,
+  Radar,
+  Radio,
+  Repeat,
+  Rss,
   Search,
   Server,
-  ServerCog,
+  Share2,
   Shield,
-  Waypoints,
+  ShieldCheck,
+  ShieldHalf,
+  TrendingUp,
+  UserCheck,
+  Users,
+  Waves,
   Zap,
   type LucideIcon,
 } from "lucide-react";
 import type { NodeKind } from "@/lib/types";
 import { Button } from "@/components/ui/Button";
 
-export interface PaletteItem {
-  id: string;
-  kind: NodeKind;
-  label: string;
-  description: string;
-  capacity: string;
-  icon: LucideIcon;
-}
+import { PALETTE_GROUPS, type PaletteItem } from "@/lib/palette-data";
 
-export interface PaletteGroup {
-  category: string;
-  tint: string;
-  items: PaletteItem[];
-}
-
-export const PALETTE_GROUPS: PaletteGroup[] = [
-  {
-    category: "Networking",
-    tint: "bg-sky",
-    items: [
-      {
-        id: "dns",
-        kind: "dns",
-        label: "DNS",
-        description: "Resolves domain names to server addresses.",
-        capacity: "10k lookups / sec",
-        icon: Globe,
-      },
-      {
-        id: "cdn",
-        kind: "cdn",
-        label: "CDN",
-        description: "Serves static assets from edge locations close to users.",
-        capacity: "1 TB cache",
-        icon: Cloud,
-      },
-      {
-        id: "lb",
-        kind: "lb",
-        label: "Load Balancer",
-        description: "Spreads incoming requests across healthy servers.",
-        capacity: "50k req / sec",
-        icon: Network,
-      },
-      {
-        id: "gateway",
-        kind: "gateway",
-        label: "API Gateway",
-        description:
-          "Single entry point: routing, auth checks and rate limits.",
-        capacity: "20k req / sec",
-        icon: DoorOpen,
-      },
-      {
-        id: "security",
-        kind: "security",
-        label: "Security",
-        description:
-          "Filters malicious traffic and enforces access rules.",
-        capacity: "OWASP rules",
-        icon: Shield,
-      },
-    ],
-  },
-  {
-    category: "Application",
-    tint: "bg-leaf",
-    items: [
-      {
-        id: "web-server",
-        kind: "server",
-        label: "Web Server",
-        description: "Serves pages and static content to browsers.",
-        capacity: "4 vCPU · 8 GB RAM",
-        icon: Server,
-      },
-      {
-        id: "app-server",
-        kind: "server",
-        label: "App Server",
-        description: "Runs the application logic and talks to storage.",
-        capacity: "4 vCPU · 8 GB RAM",
-        icon: ServerCog,
-      },
-      {
-        id: "microservice",
-        kind: "service",
-        label: "Microservice",
-        description: "One small service that owns a single capability.",
-        capacity: "2 vCPU · 4 GB RAM",
-        icon: Boxes,
-      },
-      {
-        id: "auth-service",
-        kind: "service",
-        label: "Auth Service",
-        description: "Issues and checks login sessions and tokens.",
-        capacity: "5k logins / sec",
-        icon: KeyRound,
-      },
-    ],
-  },
-  {
-    category: "Storage",
-    tint: "bg-amber",
-    items: [
-      {
-        id: "sql-db",
-        kind: "db",
-        label: "SQL Database",
-        description:
-          "Relational store for structured data that must stay consistent.",
-        capacity: "500 GB · primary + replica",
-        icon: Database,
-      },
-      {
-        id: "nosql-db",
-        kind: "db",
-        label: "NoSQL Database",
-        description: "Document or key-value store for flexible, fast reads.",
-        capacity: "1 TB · 3 replicas",
-        icon: DatabaseZap,
-      },
-      {
-        id: "cache",
-        kind: "cache",
-        label: "Cache / Redis",
-        description: "In-memory store for hot data and session state.",
-        capacity: "8 GB · TTL 1 h",
-        icon: Zap,
-      },
-      {
-        id: "redis",
-        kind: "redis",
-        label: "Redis",
-        description:
-          "In-memory data store for caching, sessions and queues.",
-        capacity: "8 GB · TTL 1 h",
-        icon: DatabaseZap,
-      },
-      {
-        id: "object-storage",
-        kind: "db",
-        label: "Object Storage",
-        description: "Durable blob storage for files, images and backups.",
-        capacity: "Unlimited · 11 nines durability",
-        icon: HardDrive,
-      },
-      {
-        id: "search-index",
-        kind: "service",
-        label: "Search Index",
-        description: "Full-text index for fast search across documents.",
-        capacity: "10M documents",
-        icon: Search,
-      },
-    ],
-  },
-  {
-    category: "Messaging",
-    tint: "bg-lilac",
-    items: [
-      {
-        id: "queue",
-        kind: "queue",
-        label: "Queue",
-        description: "Holds jobs until a worker is free to process them.",
-        capacity: "100k messages",
-        icon: ListOrdered,
-      },
-      {
-        id: "event-bus",
-        kind: "queue",
-        label: "Event Bus",
-        description:
-          "Publishes events so services can react without calling each other.",
-        capacity: "10k events / sec",
-        icon: Waypoints,
-      },
-      {
-        id: "kafka",
-        kind: "kafka",
-        label: "Kafka",
-        description:
-          "Distributed event log for streaming events between services.",
-        capacity: "10k events / sec",
-        icon: MessagesSquare,
-      },
-    ],
-  },
-  {
-    category: "Platform",
-    tint: "bg-leaf",
-    items: [
-      {
-        id: "k8s",
-        kind: "k8s",
-        label: "Kubernetes",
-        description:
-          "Runs and scales containers across a cluster of machines.",
-        capacity: "3 nodes · autoscaling",
-        icon: Boxes,
-      },
-      {
-        id: "docker",
-        kind: "docker",
-        label: "Docker",
-        description:
-          "Packages a service and its dependencies into a portable container.",
-        capacity: "1 container · 512 MB",
-        icon: Container,
-      },
-    ],
-  },
-  {
-    category: "Monitoring",
-    tint: "bg-surface",
-    items: [
-      {
-        id: "logging",
-        kind: "service",
-        label: "Logging",
-        description: "Collects and stores logs from every service.",
-        capacity: "7 day retention",
-        icon: FileText,
-      },
-      {
-        id: "metrics",
-        kind: "service",
-        label: "Metrics",
-        description: "Tracks numbers like latency, errors and request counts.",
-        capacity: "30 day retention",
-        icon: Activity,
-      },
-      {
-        id: "tracing",
-        kind: "service",
-        label: "Tracing",
-        description: "Follows one request across every service it touches.",
-        capacity: "1M spans / day",
-        icon: GitBranch,
-      },
-      {
-        id: "monitoring",
-        kind: "monitoring",
-        label: "Monitoring",
-        description:
-          "Watches health, latency and errors across the system.",
-        capacity: "30 day retention",
-        icon: Activity,
-      },
-    ],
-  },
-];
 
 /** Fallbacks for a node whose palette card cannot be found by label. */
 const KIND_DEFAULTS: Record<
   NodeKind,
   { icon: LucideIcon; tint: string; category: string }
 > = {
-  user: { icon: Globe, tint: "bg-sky", category: "Networking" },
-  client: { icon: Globe, tint: "bg-sky", category: "Networking" },
+  user: { icon: Users, tint: "bg-sky", category: "Networking" },
+  client: { icon: Users, tint: "bg-sky", category: "Networking" },
   dns: { icon: Globe, tint: "bg-sky", category: "Networking" },
   cdn: { icon: Cloud, tint: "bg-sky", category: "Networking" },
   lb: { icon: Network, tint: "bg-sky", category: "Networking" },
   gateway: { icon: DoorOpen, tint: "bg-sky", category: "Networking" },
-  server: { icon: Server, tint: "bg-leaf", category: "Application" },
-  service: { icon: Boxes, tint: "bg-leaf", category: "Application" },
-  db: { icon: Database, tint: "bg-amber", category: "Storage" },
+  "reverse-proxy": { icon: ArrowLeftRight, tint: "bg-sky", category: "Networking" },
+  firewall: { icon: ShieldHalf, tint: "bg-sky", category: "Networking" },
+  waf: { icon: ShieldCheck, tint: "bg-sky", category: "Networking" },
+  "nat-gateway": { icon: Repeat, tint: "bg-sky", category: "Networking" },
+  vpn: { icon: Lock, tint: "bg-sky", category: "Networking" },
+  "internet-gateway": { icon: Radio, tint: "bg-sky", category: "Networking" },
+  server: { icon: Server, tint: "bg-leaf", category: "Compute" },
+  vm: { icon: Cpu, tint: "bg-leaf", category: "Compute" },
+  "k8s-pod": { icon: Package, tint: "bg-leaf", category: "Compute" },
+  "k8s-node": { icon: Layers, tint: "bg-leaf", category: "Compute" },
+  serverless: { icon: CloudLightning, tint: "bg-leaf", category: "Compute" },
+  worker: { icon: Cog, tint: "bg-leaf", category: "Compute" },
+  db: { icon: Database, tint: "bg-amber", category: "Databases" },
+  postgres: { icon: Database, tint: "bg-amber", category: "Databases" },
+  mysql: { icon: Database, tint: "bg-amber", category: "Databases" },
+  mongodb: { icon: Database, tint: "bg-amber", category: "Databases" },
+  cassandra: { icon: Database, tint: "bg-amber", category: "Databases" },
+  dynamodb: { icon: Database, tint: "bg-amber", category: "Databases" },
+  elasticsearch: { icon: Search, tint: "bg-amber", category: "Databases" },
+  "read-replica": { icon: Copy, tint: "bg-amber", category: "Databases" },
+  "primary-db": { icon: Database, tint: "bg-amber", category: "Databases" },
   cache: { icon: Zap, tint: "bg-amber", category: "Storage" },
   queue: { icon: ListOrdered, tint: "bg-lilac", category: "Messaging" },
-  redis: { icon: DatabaseZap, tint: "bg-amber", category: "Storage" },
+  "object-storage": { icon: Package, tint: "bg-amber", category: "Storage" },
+  "block-storage": { icon: HardDrive, tint: "bg-amber", category: "Storage" },
+  "file-storage": { icon: Folder, tint: "bg-amber", category: "Storage" },
+  "distributed-storage": { icon: Share2, tint: "bg-amber", category: "Storage" },
+  "cdn-storage": { icon: Cloud, tint: "bg-amber", category: "Storage" },
+  service: { icon: Boxes, tint: "bg-leaf", category: "Compute" },
+  "auth-service": { icon: KeyRound, tint: "bg-sky", category: "Security" },
+  redis: { icon: DatabaseZap, tint: "bg-amber", category: "Databases" },
   kafka: { icon: MessagesSquare, tint: "bg-lilac", category: "Messaging" },
+  rabbitmq: { icon: Rabbit, tint: "bg-lilac", category: "Messaging" },
+  "redis-streams": { icon: Waves, tint: "bg-lilac", category: "Messaging" },
+  sqs: { icon: Inbox, tint: "bg-lilac", category: "Messaging" },
+  pubsub: { icon: Rss, tint: "bg-lilac", category: "Messaging" },
+  dlq: { icon: Archive, tint: "bg-lilac", category: "Messaging" },
   k8s: { icon: Boxes, tint: "bg-leaf", category: "Platform" },
   docker: { icon: Container, tint: "bg-leaf", category: "Platform" },
   monitoring: { icon: Activity, tint: "bg-surface", category: "Monitoring" },
-  security: { icon: Shield, tint: "bg-sky", category: "Networking" },
+  prometheus: { icon: Gauge, tint: "bg-surface", category: "Monitoring" },
+  grafana: { icon: TrendingUp, tint: "bg-surface", category: "Monitoring" },
+  "otel-collector": { icon: Radar, tint: "bg-surface", category: "Monitoring" },
+  "alert-manager": { icon: BellRing, tint: "bg-surface", category: "Monitoring" },
+  logging: { icon: FileText, tint: "bg-surface", category: "Monitoring" },
+  tracing: { icon: GitBranch, tint: "bg-surface", category: "Monitoring" },
+  security: { icon: Shield, tint: "bg-sky", category: "Security" },
+  "authz-service": { icon: UserCheck, tint: "bg-sky", category: "Security" },
+  "oauth-provider": { icon: Fingerprint, tint: "bg-sky", category: "Security" },
+  "jwt-service": { icon: BadgeCheck, tint: "bg-sky", category: "Security" },
+  iam: { icon: Users, tint: "bg-sky", category: "Security" },
+  "secrets-manager": { icon: LockKeyhole, tint: "bg-sky", category: "Security" },
+  "encryption-service": { icon: FileLock, tint: "bg-sky", category: "Security" },
+  "cloud-region": { icon: Cloud, tint: "bg-sky", category: "Cloud" },
 };
 
 export function findPaletteItem(id: string): PaletteItem | undefined {
@@ -355,10 +181,13 @@ interface LabPaletteProps {
 export default function LabPalette({ onAddNode }: LabPaletteProps) {
   // On small screens the palette is a horizontal strip that can be
   // folded away; on large screens it is always open as a side column.
-  const [collapsed, setCollapsed] = useState(false);
+  // It starts folded: with 62 items the open strip is taller than
+  // the phone viewport and would push the canvas below the fold.
+  // (On large screens `lg:block` shows the list regardless.)
+  const [collapsed, setCollapsed] = useState(true);
 
   return (
-    <aside className="border-b-2 border-line bg-surface lg:w-[240px] lg:shrink-0 lg:border-b-0 lg:border-r-2">
+    <aside className="border-b-2 border-line bg-surface lg:w-[240px] lg:shrink-0 lg:border-b-0 lg:border-r-2 lg:max-h-dvh lg:overflow-y-auto">
       <div className="flex items-center justify-between px-4 py-3">
         <h2 className="font-display text-sm font-bold">Components</h2>
         <Button

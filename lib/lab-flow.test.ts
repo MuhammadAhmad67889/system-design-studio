@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import {
   blockedEdgeIdsForFailure,
   findReroutePath,
+  findSavedProjectById,
   flowToProject,
   isValidConnection,
   nextNodeId,
@@ -328,6 +329,41 @@ describe("parseSavedProjects", () => {
     ]);
     const projects = parseSavedProjects(raw);
     expect(projects.map((project) => project.id)).toEqual(["p1"]);
+  });
+});
+
+describe("findSavedProjectById", () => {
+  const raw = JSON.stringify([
+    {
+      id: "p1",
+      name: "First design",
+      updatedAt: "",
+      nodes: [],
+      edges: [],
+    },
+    {
+      id: "p2",
+      name: "Second design",
+      updatedAt: "",
+      nodes: [],
+      edges: [],
+    },
+    // Corrupt entry: dropped by the validator, never matched.
+    { id: 7, name: "Bad", nodes: [], edges: [] },
+  ]);
+
+  it("returns the project for a known id", () => {
+    expect(findSavedProjectById(raw, "p2")?.name).toBe("Second design");
+  });
+
+  it("returns null for an unknown id, so the caller keeps the starter", () => {
+    expect(findSavedProjectById(raw, "no-such-project")).toBeNull();
+  });
+
+  it("returns null for a corrupt or empty save", () => {
+    expect(findSavedProjectById("{not json", "p1")).toBeNull();
+    expect(findSavedProjectById(null, "p1")).toBeNull();
+    expect(findSavedProjectById("[]", "p1")).toBeNull();
   });
 });
 

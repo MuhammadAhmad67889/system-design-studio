@@ -22,7 +22,15 @@ import {
   parseCalculatorParams,
   type CalculatorParamKey,
 } from "@/lib/calculator-url";
+import { extraTools, getExtraTool } from "@/lib/extra-calculators";
+import {
+  buildExtraToolSearch,
+  calculatorToolTabs,
+  parseExtraTool,
+  parseExtraToolParams,
+} from "@/lib/extra-calculator-url";
 import { Button } from "@/components/ui/Button";
+import { Input } from "@/components/ui/FormControls";
 
 interface Field {
   key: CalculatorParamKey;
@@ -128,9 +136,12 @@ function formatDecimal(value: number): string {
   return value.toLocaleString("en-US", { maximumFractionDigits: 2 });
 }
 
-function CalculatorContent() {
+function CapacityCalculator({
+  searchParams,
+}: {
+  searchParams: ReturnType<typeof useSearchParams>;
+}) {
   const router = useRouter();
-  const searchParams = useSearchParams();
   // Field values start from the URL query when a link carries them,
   // and from the example values otherwise. The lazy initializer runs
   // on the client, where searchParams holds the real query; during
@@ -259,52 +270,7 @@ function CalculatorContent() {
   ];
 
   return (
-    <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
-      <nav
-        aria-label="Sections"
-        className="mb-8 flex flex-wrap gap-x-5 gap-y-2 text-sm"
-      >
-        <Link
-          href="/"
-          className="text-muted underline-offset-4 hover:underline"
-        >
-          Home
-        </Link>
-        <Link
-          href="/cheatsheets"
-          className="text-muted underline-offset-4 hover:underline"
-        >
-          Cheatsheets
-        </Link>
-        <Link
-          href="/case-studies"
-          className="text-muted underline-offset-4 hover:underline"
-        >
-          Case Studies
-        </Link>
-        <Link
-          href="/calculator"
-          aria-current="page"
-          className="font-semibold underline underline-offset-4"
-        >
-          Calculator
-        </Link>
-      </nav>
-
-      <p className="font-display text-sm text-muted">
-        Back-of-the-envelope math
-      </p>
-      <h1 className="mt-2 text-3xl font-bold sm:text-4xl">
-        Capacity Calculator
-      </h1>
-      <p className="mt-3 max-w-2xl text-muted">
-        Plug in rough numbers for a system and see the scale it implies:
-        requests per second, bandwidth, storage, and how many servers that pace
-        would need, plus what Little&apos;s Law says about requests in flight
-        and how much headroom one spare server buys. Results update as you
-        type, and the address bar always links to the numbers on screen.
-      </p>
-
+    <>
       <div className="mt-10 grid gap-8 lg:grid-cols-2">
         <section aria-labelledby="inputs-heading">
           <h2 id="inputs-heading" className="text-xl font-bold">
@@ -322,7 +288,7 @@ function CalculatorContent() {
                     {field.label}
                   </label>
                   <p className="mt-0.5 text-xs text-muted">{field.hint}</p>
-                  <input
+                  <Input
                     id={`input-${field.key}`}
                     type="number"
                     min="0"
@@ -334,7 +300,7 @@ function CalculatorContent() {
                     }
                     aria-invalid={!valid}
                     aria-describedby={valid ? undefined : `error-${field.key}`}
-                    className="mt-1.5 w-full rounded-md border border-line-strong bg-surface px-4 py-2.5 font-mono text-ink"
+                    className="mt-1.5 font-mono"
                   />
                   {!valid && (
                     <p
@@ -388,6 +354,247 @@ function CalculatorContent() {
           </p>
         </section>
       </div>
+    </>
+  );
+}
+
+/*
+ * One of the six Phase 6 tools. The shape is the same as the
+ * capacity calculator: fields on the left, computed outputs with
+ * their formulas on the right, and the values in the URL query so a
+ * link reproduces the numbers. The tool definition (fields, math,
+ * formulas) lives in lib/extra-calculators.ts; this component only
+ * renders it.
+ */
+function ExtraToolCalculator({
+  toolId,
+  searchParams,
+}: {
+  toolId: string;
+  searchParams: ReturnType<typeof useSearchParams>;
+}) {
+  const router = useRouter();
+  const tool = getExtraTool(toolId) ?? extraTools[0];
+  const [values, setValues] = useState<Record<string, string>>(() => {
+    const initial: Record<string, string> = {};
+    for (const field of tool.fields) initial[field.key] = field.defaultValue;
+    return { ...initial, ...parseExtraToolParams(searchParams, tool.id) };
+  });
+
+  // Keep the URL in step with the fields, as the capacity tool does.
+  useEffect(() => {
+    router.replace(`/calculator?${buildExtraToolSearch(tool.id, values)}`, {
+      scroll: false,
+    });
+  }, [values, router, tool.id]);
+
+  const results = useMemo(() => {
+    const numbers: Record<string, number> = {};
+    for (const field of tool.fields) {
+      numbers[field.key] = parseValue(values[field.key] ?? field.defaultValue);
+    }
+    return tool.compute(numbers);
+  }, [values, tool]);
+
+  function updateField(key: string, raw: string) {
+    setValues((current) => ({ ...current, [key]: raw }));
+  }
+
+  function resetDefaults() {
+    const initial: Record<string, string> = {};
+    for (const field of tool.fields) initial[field.key] = field.defaultValue;
+    setValues(initial);
+  }
+
+  function fieldIsValid(key: string): boolean {
+    const field = tool.fields.find((item) => item.key === key);
+    const raw = values[key] ?? "";
+    if (raw.trim() === "") return false;
+    const value = Number(raw);
+    if (!Number.isFinite(value) || value < 0) return false;
+    if (field?.mustBePositive && value <= 0) return false;
+    return true;
+  }
+
+  return (
+    <div className="mt-10 grid gap-8 lg:grid-cols-2">
+      <section aria-labelledby="inputs-heading">
+        <h2 id="inputs-heading" className="text-xl font-bold">
+          Your numbers
+        </h2>
+        <div className="mt-4 space-y-5">
+          {tool.fields.map((field) => {
+            const valid = fieldIsValid(field.key);
+            return (
+              <div key={field.key}>
+                <label
+                  htmlFor={`input-${field.key}`}
+                  className="block text-sm font-semibold"
+                >
+                  {field.label}
+                </label>
+                <p className="mt-0.5 text-xs text-muted">{field.hint}</p>
+                <Input
+                  id={`input-${field.key}`}
+                  type="number"
+                  min="0"
+                  step="any"
+                  inputMode="decimal"
+                  value={values[field.key]}
+                  onChange={(event) =>
+                    updateField(field.key, event.target.value)
+                  }
+                  aria-invalid={!valid}
+                  aria-describedby={valid ? undefined : `error-${field.key}`}
+                  className="mt-1.5 font-mono"
+                />
+                {!valid && (
+                  <p
+                    id={`error-${field.key}`}
+                    className="mt-1 text-xs font-medium text-danger"
+                  >
+                    {field.mustBePositive
+                      ? "Enter a number above 0."
+                      : "Enter a number of 0 or above."}
+                  </p>
+                )}
+              </div>
+            );
+          })}
+        </div>
+        <Button variant="secondary" onClick={resetDefaults} className="mt-6">
+          Reset to example values
+        </Button>
+      </section>
+
+      <section aria-labelledby="results-heading">
+        <h2 id="results-heading" className="text-xl font-bold">
+          Results
+        </h2>
+        <dl className="mt-4 space-y-3">
+          {results.map((output) => (
+            <div
+              key={output.label}
+              className="rounded-lg border border-line bg-surface p-4"
+            >
+              <dt className="text-sm font-semibold">{output.label}</dt>
+              <dd className="mt-1 font-mono text-2xl font-semibold">
+                {output.value.toLocaleString("en-US", {
+                  maximumFractionDigits: output.decimals,
+                })}{" "}
+                <span className="text-sm font-normal text-muted">
+                  {output.unit}
+                </span>
+              </dd>
+              <dd className="mt-1 font-mono text-xs text-muted">
+                {output.formula}
+              </dd>
+            </div>
+          ))}
+        </dl>
+        <p className="mt-5 rounded-lg border border-amber bg-amber/25 p-4 text-sm leading-relaxed">
+          <strong>These are estimates, not infrastructure requirements.</strong>{" "}
+          Real traffic is uneven and real systems vary. Use these numbers
+          to sanity-check a design, then measure the real system before
+          buying or provisioning anything.
+        </p>
+      </section>
+    </div>
+  );
+}
+
+function CalculatorContent() {
+  const searchParams = useSearchParams();
+  const tool = parseExtraTool(searchParams);
+  const activeTool = tool === "capacity" ? null : getExtraTool(tool);
+  const title =
+    tool === "capacity" ? "Capacity Calculator" : (activeTool?.title ?? "");
+  const intro =
+    tool === "capacity"
+      ? "Plug in rough numbers for a system and see the scale it implies: requests per second, bandwidth, storage, and how many servers that pace would need, plus what Little's Law says about requests in flight and how much headroom one spare server buys. Results update as you type, and the address bar always links to the numbers on screen."
+      : (activeTool?.intro ?? "");
+
+  return (
+    <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+      <nav
+        aria-label="Sections"
+        className="mb-8 flex flex-wrap gap-x-5 gap-y-2 text-sm"
+      >
+        <Link
+          href="/"
+          className="text-muted underline-offset-4 hover:underline"
+        >
+          Home
+        </Link>
+        <Link
+          href="/cheatsheets"
+          className="text-muted underline-offset-4 hover:underline"
+        >
+          Cheatsheets
+        </Link>
+        <Link
+          href="/case-studies"
+          className="text-muted underline-offset-4 hover:underline"
+        >
+          Case Studies
+        </Link>
+        <Link
+          href="/calculator"
+          aria-current="page"
+          className="font-semibold underline underline-offset-4"
+        >
+          Calculator
+        </Link>
+      </nav>
+
+      <p className="font-display text-sm text-muted">
+        Back-of-the-envelope math
+      </p>
+      <h1 className="mt-2 text-3xl font-bold sm:text-4xl">{title}</h1>
+      <p className="mt-3 max-w-2xl text-muted">{intro}</p>
+
+      <nav
+        aria-label="Calculator tools"
+        className="mt-6 flex flex-wrap gap-2"
+      >
+        {calculatorToolTabs().map((tab) => {
+          const active = tab.id === tool;
+          const href =
+            tab.id === "capacity"
+              ? "/calculator"
+              : `/calculator?tool=${tab.id}`;
+          return (
+            <Link
+              key={tab.id}
+              href={href}
+              aria-current={active ? "page" : undefined}
+              className={`rounded-lg border-[1.5px] px-3 py-2 text-sm font-bold ${
+                active
+                  ? "border-ink bg-leaf"
+                  : "border-line bg-surface hover:border-ink"
+              }`}
+            >
+              {tab.title}
+            </Link>
+          );
+        })}
+        <Link
+          href="/calculator/cost"
+          className="rounded-lg border-[1.5px] border-line bg-surface px-3 py-2 text-sm font-bold hover:border-ink"
+        >
+          Cloud cost
+        </Link>
+      </nav>
+
+      {tool === "capacity" ? (
+        <CapacityCalculator key="capacity" searchParams={searchParams} />
+      ) : (
+        <ExtraToolCalculator
+          key={tool}
+          toolId={tool}
+          searchParams={searchParams}
+        />
+      )}
     </div>
   );
 }

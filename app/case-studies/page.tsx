@@ -1,7 +1,6 @@
 /*
  * Case study library: one card per design problem, with a link into the
- * full walkthrough. While no case studies are published yet, the page says
- * so plainly instead of inventing entries.
+ * full walkthrough.
  */
 
 import Link from "next/link";
@@ -53,45 +52,32 @@ export default function CaseStudiesPage() {
         first and sketch your own design before scrolling to the walkthrough.
       </p>
 
-      {caseStudies.length === 0 ? (
-        <div className="mt-10 rounded-lg border border-line bg-surface p-8">
-          <h2 className="text-xl font-bold">No case studies yet</h2>
-          <p className="mt-2 text-muted">
-            The first case study is still being written. In the meantime, the
-            cheatsheets cover the building blocks you will need.
-          </p>
-          <Button href="/cheatsheets" className="mt-5">
-            Browse cheatsheets
-          </Button>
-        </div>
-      ) : (
-        <ul className="mt-10 grid gap-4 sm:grid-cols-2">
-          {caseStudies.map((study) => (
-            <li key={study.id} className="flex">
-              <article className="flex w-full flex-col rounded-lg border border-line bg-surface p-5">
-                <h2 className="text-lg font-bold leading-snug">
-                  {study.title}
-                </h2>
-                <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
-                  {study.problem}
-                </p>
-                <p className="mt-4 flex flex-wrap items-center gap-2 text-xs">
-                  <Badge tone={difficultyTone(study.difficulty)}>
-                    {study.difficulty}
-                  </Badge>
-                  <span className="text-muted">About {study.estMin} min</span>
-                </p>
-                <Button
-                  href={`/case-studies/${study.id}`}
-                  className="mt-5 w-full"
-                >
-                  Start Design
-                </Button>
-              </article>
-            </li>
-          ))}
-        </ul>
-      )}
+      <ul className="mt-10 grid gap-4 sm:grid-cols-2">
+        {caseStudies.map((study) => (
+          <li key={study.id} className="flex">
+            <article className="flex w-full flex-col rounded-lg border border-line bg-surface p-5">
+              <h2 className="text-lg font-bold leading-snug">
+                {study.title}
+              </h2>
+              <p className="mt-2 flex-1 text-sm leading-relaxed text-muted">
+                {study.problem}
+              </p>
+              <p className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+                <Badge tone={difficultyTone(study.difficulty)}>
+                  {study.difficulty}
+                </Badge>
+                <span className="text-muted">About {study.estMin} min</span>
+              </p>
+              <Button
+                href={`/case-studies/${study.id}`}
+                className="mt-5 w-full"
+              >
+                Start Design
+              </Button>
+            </article>
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

@@ -71,7 +71,8 @@ import {
   type LabFlowNode,
   type LabFlowNodeData,
 } from "@/lib/lab-flow";
-import { findPaletteItem, lookUpNode, type PaletteItem } from "./LabPalette";
+import { findPaletteItem, lookUpNode } from "./LabPalette";
+import type { PaletteItem } from "@/lib/palette-data";
 import { Button } from "@/components/ui/Button";
 
 export type { LabFlowEdge, LabFlowNode, LabFlowNodeData };
@@ -229,6 +230,8 @@ interface LabCanvasProps {
   onNodeDragStart: () => void;
   onNodeDragStop: () => void;
   fitViewRef: MutableRefObject<() => void>;
+  /** Explicit fit-all for the toolbar button: fits the whole graph. */
+  fitAllRef: MutableRefObject<() => void>;
   /** Current node view; the toggle lives on the canvas toolbar. */
   view: "2d" | "iso";
   onToggleView: () => void;
@@ -249,6 +252,7 @@ export default function LabCanvas({
   onNodeDragStart,
   onNodeDragStop,
   fitViewRef,
+  fitAllRef,
   view,
   onToggleView,
   onTidyUp,
@@ -307,7 +311,11 @@ export default function LabCanvas({
    * Refit the viewport from the current nodes, using the same rule
    * as the first paint: wide canvas fits everything, narrow canvas
    * starts zoomed in on the first node at zoom 1. The hook calls
-   * this after a load, and the Fit view button calls it directly.
+   * this after a load. The toolbar Fit view button does NOT call
+   * this — it calls fitAll below, so on a narrow canvas it really
+   * fits the whole graph instead of re-applying the zoom-1 start
+   * view. (That was the old behaviour: Fit view was the overview
+   * in name only on a phone-width canvas.)
    */
   const applyViewport = useCallback(
     (instance: ReactFlowInstance<LabFlowNode, LabFlowEdge>) => {
@@ -373,6 +381,11 @@ export default function LabCanvas({
           onNodeDragStop={onNodeDragStop}
           onInit={(instance) => {
             fitViewRef.current = () => applyViewport(instance);
+            // The toolbar's Fit view: always the whole graph, at
+            // whatever zoom that takes — never the narrow start view.
+            fitAllRef.current = () => {
+              void instance.fitView({ padding: 0.2 });
+            };
             applyViewport(instance);
           }}
           // React Flow v13 has no colorMode prop: its stylesheet follows

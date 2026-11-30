@@ -6,7 +6,9 @@
  * while the canvas is about 356, so fitView shrinks every node to a
  * postage stamp in a big empty canvas — it reads as broken. There
  * the canvas starts zoomed in on the first node instead, and the
- * learner pans to the rest; the Fit view button is the overview.
+ * learner pans to the rest; the toolbar Fit view button fits the
+ * whole graph (a separate action from this start rule, wired
+ * through fitAllRef in LabCanvas).
  * Same trade-off as the simulation diagrams: legibility first,
  * overview one tap away.
  */

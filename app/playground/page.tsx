@@ -7,28 +7,38 @@
  * number on the page comes from `deriveMetrics` — nothing is
  * hardcoded or decorative.
  *
- * The tick loop runs here with requestAnimationFrame. Each frame
- * advances the model by the real elapsed time (capped at 0.25s so a
- * backgrounded tab cannot jump the simulation forward), multiplied
- * by the playback speed. When the user prefers reduced motion the
- * page starts paused and only the Step button moves it forward.
+ * The tick loop lives in the /playground layout, so the run keeps
+ * advancing on the observability and tracing views too. When the
+ * user prefers reduced motion the run starts paused and only the
+ * Step button moves it forward.
  */
 
-import { useEffect, useMemo } from "react";
-import { deriveMetrics } from "@/lib/playground";
+import Link from "next/link";
+import { Suspense, useEffect, useRef } from "react";
+import { useSearchParams } from "next/navigation";
+import { parsePlaygroundScenario } from "@/lib/playground-deep-link";
 import { usePlaygroundStore } from "@/store/playground-store";
+import { usePlaygroundViewModel } from "@/components/playground/usePlaygroundViewModel";
 import { Badge } from "@/components/ui/Badge";
+import { Card } from "@/components/ui/Card";
 import { EstimateLabel } from "@/components/ui/EstimateLabel";
 import { PlaygroundControls } from "@/components/playground/PlaygroundControls";
 import { PlaygroundDiagram } from "@/components/playground/PlaygroundDiagram";
 import { PlaygroundMetricCard } from "@/components/playground/PlaygroundMetricCard";
 import { EventTimeline } from "@/components/playground/EventTimeline";
+import { TrafficControls } from "@/components/playground/TrafficControls";
+import { RoutingPanel } from "@/components/playground/RoutingPanel";
+import { NetworkPanel } from "@/components/playground/NetworkPanel";
+import { CachePanel } from "@/components/playground/CachePanel";
+import { DatabasePanel } from "@/components/playground/DatabasePanel";
+import { QueuePanel } from "@/components/playground/QueuePanel";
+import { AutoscalingPanel } from "@/components/playground/AutoscalingPanel";
+import { FailurePanel } from "@/components/playground/FailurePanel";
+import { MetricsDetail } from "@/components/playground/MetricsDetail";
+import { HistoryPanel } from "@/components/playground/HistoryPanel";
 import type { SimMetric } from "@/lib/types";
 
 type MetricTone = NonNullable<SimMetric["tone"]>;
-
-/** Longest real time one animation frame may advance the model. */
-const MAX_FRAME_DT_SEC = 0.25;
 
 function latencyTone(latencyMs: number): MetricTone {
   if (latencyMs > 500) return "bad";
@@ -54,48 +64,37 @@ function queueTone(queueDepth: number): MetricTone {
   return "default";
 }
 
-export default function PlaygroundPage() {
+export function PlaygroundContent() {
   const playing = usePlaygroundStore((state) => state.playing);
-  const modelState = usePlaygroundStore((state) => state.modelState);
-  const params = usePlaygroundStore((state) => state.params);
+  const stopped = usePlaygroundStore((state) => state.stopped);
+  const stoppedReason = usePlaygroundStore((state) => state.stoppedReason);
   const speed = usePlaygroundStore((state) => state.speed);
   const history = usePlaygroundStore((state) => state.history);
   const scenario = usePlaygroundStore((state) => state.scenario);
-
-  const metrics = useMemo(
-    () => deriveMetrics(modelState, params),
-    [modelState, params],
-  );
-
-  // Autoplay on load, unless the user prefers reduced motion — then
-  // the page starts paused and Step is the way forward.
+  const setScenario = usePlaygroundStore((state) => state.setScenario);
+  const searchParams = useSearchParams();
+  // A lesson can deep-link here: /playground?scenario=cache-miss
+  // opens with that scenario active. Applied once per link: the
+  // ref stops the effect re-running when the store updates, so a
+  // learner who then picks another scenario in the picker is not
+  // yanked back to the linked one.
+  const linkedScenario = useRef<string | null>(null);
   useEffect(() => {
-    const prefersReducedMotion =
-      typeof window !== "undefined" &&
-      typeof window.matchMedia === "function" &&
-      window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (!prefersReducedMotion) {
-      usePlaygroundStore.getState().play();
-    }
-  }, []);
+    const wanted = parsePlaygroundScenario(searchParams);
+    if (wanted === null) return;
+    if (linkedScenario.current === wanted) return;
+    linkedScenario.current = wanted;
+    setScenario(wanted);
+  }, [searchParams, setScenario]);
+  const traces = usePlaygroundStore((state) => state.engine.traces);
+  // One shared view of the run: live, or the recorded moment
+  // while scrubbing. The observability and tracing views read
+  // the same hook, so the three views never disagree. The tick
+  // loop lives in the /playground layout, so the run keeps
+  // advancing on those views too.
+  const { metrics, displayState, viewModel, extendedMetrics, scrub } =
+    usePlaygroundViewModel();
 
-  // Tick loop: real elapsed time per frame, capped, times speed.
-  // The store is read fresh each frame so the loop never goes stale.
-  useEffect(() => {
-    if (!playing) return;
-    let frame = 0;
-    let last = performance.now();
-    const loop = (now: number) => {
-      const store = usePlaygroundStore.getState();
-      const dt =
-        Math.min((now - last) / 1000, MAX_FRAME_DT_SEC) * store.speed;
-      last = now;
-      store.advance(dt);
-      frame = requestAnimationFrame(loop);
-    };
-    frame = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(frame);
-  }, [playing]);
 
   return (
     <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
@@ -110,13 +109,17 @@ export default function PlaygroundPage() {
         </p>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <Badge tone={playing ? "leaf" : "muted"}>
-            {playing ? "Running" : "Paused"}
+            {stopped ? "Stopped" : playing ? "Running" : "Paused"}
           </Badge>
           <Badge tone="sky">
-            {`t=${modelState.timeSec.toFixed(1)}s · ${modelState.serverCount} server${modelState.serverCount === 1 ? "" : "s"}`}
+            {`t=${displayState.timeSec.toFixed(1)}s · ${displayState.serverCount} server${displayState.serverCount === 1 ? "" : "s"}`}
           </Badge>
-          {modelState.dbFailed ? (
+          {displayState.dbFailed ? (
             <Badge tone="amber">Database down</Badge>
+          ) : null}
+          {scrub ? <Badge tone="amber">Viewing recorded history</Badge> : null}
+          {stopped && stoppedReason ? (
+            <span className="text-sm">{stoppedReason} Reset to run again.</span>
           ) : null}
         </div>
         <EstimateLabel className="mt-3" />
@@ -124,8 +127,7 @@ export default function PlaygroundPage() {
 
       <section aria-label="Live system diagram" className="mt-6">
         <PlaygroundDiagram
-          modelState={modelState}
-          metrics={metrics}
+          viewModel={viewModel}
           playing={playing}
           speed={speed}
         />
@@ -182,8 +184,85 @@ export default function PlaygroundPage() {
         <PlaygroundControls />
       </section>
 
+      <section aria-label="Traffic generator" className="mt-6">
+        <TrafficControls />
+      </section>
+
+      <section
+        aria-label="Routing and network"
+        className="mt-6 grid gap-4 lg:grid-cols-2"
+      >
+        <RoutingPanel />
+        <NetworkPanel />
+      </section>
+
+      <section
+        aria-label="Cache, database, and queue behaviour"
+        className="mt-6 grid gap-4 lg:grid-cols-3"
+      >
+        <CachePanel />
+        <DatabasePanel />
+        <QueuePanel />
+      </section>
+
+      <section
+        aria-label="Autoscaling and failure injection"
+        className="mt-6 grid gap-4 lg:grid-cols-2"
+      >
+        <AutoscalingPanel />
+        <FailurePanel />
+      </section>
+
+      <section aria-label="Latency and per-node metrics" className="mt-6">
+        <Card className="p-4">
+          <h2 className="font-display text-base font-bold">
+            Latency and per-node metrics
+          </h2>
+          <div className="mt-3">
+            <MetricsDetail extended={extendedMetrics} />
+          </div>
+        </Card>
+      </section>
+
+      <section aria-label="Simulation history" className="mt-6">
+        <HistoryPanel />
+      </section>
+
       <section aria-label="Event timeline" className="mt-6">
         <EventTimeline />
+      </section>
+
+      <section aria-label="More views of this run" className="mt-6">
+        <Card className="p-4">
+          <h2 className="font-display text-base font-bold">
+            More views of this run
+          </h2>
+          <p className="mt-1 text-sm text-muted">
+            The same live run, seen two other ways. The run keeps
+            going while you look at either view.
+          </p>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <Link
+              href="/playground/observability"
+              className="rounded-lg border-[1.5px] border-line bg-raised px-3 py-2 text-sm font-bold"
+            >
+              Observability
+            </Link>
+            <Link
+              href="/playground/tracing"
+              className="rounded-lg border-[1.5px] border-line bg-raised px-3 py-2 text-sm font-bold"
+            >
+              Request tracing
+              {traces.length > 0 ? ` (${traces.length} sampled)` : ""}
+            </Link>
+            <Link
+              href="/playground/chaos"
+              className="rounded-lg border-[1.5px] border-line bg-raised px-3 py-2 text-sm font-bold"
+            >
+              Chaos Lab
+            </Link>
+          </div>
+        </Card>
       </section>
 
       <p className="mt-6 text-sm text-muted">
@@ -192,5 +271,21 @@ export default function PlaygroundPage() {
         intuition, not to size anything.
       </p>
     </div>
+  );
+}
+
+// The deep-link reader uses useSearchParams, which needs a Suspense
+// boundary so the route still prerenders statically.
+export default function PlaygroundPage() {
+  return (
+    <Suspense
+      fallback={
+        <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+          <p className="text-muted">Loading playground…</p>
+        </div>
+      }
+    >
+      <PlaygroundContent />
+    </Suspense>
   );
 }

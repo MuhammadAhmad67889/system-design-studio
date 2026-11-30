@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { layoutLabNodes } from "./lab-layout";
+import { findFreeSpot, layoutLabNodes } from "./lab-layout";
 import { LAB_NODE_HEIGHT, LAB_NODE_WIDTH } from "./lab-viewport";
 
 function overlaps(
@@ -13,6 +13,55 @@ function overlaps(
     b.y < a.y + LAB_NODE_HEIGHT
   );
 }
+
+describe("findFreeSpot", () => {
+  // The starter canvas: Users (40,160), Load Balancer (280,160),
+  // App Server (520,160), SQL Database (780,70), Cache (780,250).
+  const starter = [
+    { x: 40, y: 160 },
+    { x: 280, y: 160 },
+    { x: 520, y: 160 },
+    { x: 780, y: 70 },
+    { x: 780, y: 250 },
+  ];
+
+  it("returns the first grid cell on an empty canvas", () => {
+    expect(findFreeSpot([])).toEqual({ x: 40, y: 40 });
+  });
+
+  it("never lands on top of the starter nodes", () => {
+    const spot = findFreeSpot(starter);
+    for (const node of starter) {
+      expect(overlaps(spot, node)).toBe(false);
+    }
+    // The old default (180, 180) sat on the Load Balancer; the new
+    // spot must not be it.
+    expect(spot).not.toEqual({ x: 180, y: 180 });
+  });
+
+  it("fills the next free cell when the first row is taken", () => {
+    const taken = [
+      { x: 40, y: 40 },
+      { x: 280, y: 40 },
+      { x: 520, y: 40 },
+    ];
+    expect(findFreeSpot(taken)).toEqual({ x: 760, y: 40 });
+  });
+
+  it("goes below the lowest node when the grid is full", () => {
+    const full: { x: number; y: number }[] = [];
+    for (let row = 0; row < 6; row += 1) {
+      for (let column = 0; column < 6; column += 1) {
+        full.push({ x: 40 + column * 240, y: 40 + row * 120 });
+      }
+    }
+    const spot = findFreeSpot(full);
+    expect(spot.y).toBeGreaterThan(40 + 5 * 120);
+    for (const node of full) {
+      expect(overlaps(spot, node)).toBe(false);
+    }
+  });
+});
 
 describe("layoutLabNodes", () => {
   it("places a chain left to right with distinct positions", () => {

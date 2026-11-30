@@ -17,7 +17,8 @@
  * without the boxes — an incomplete file.
  */
 
-import { useRef, useState } from "react";
+import { Suspense, useMemo, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { renderToStaticMarkup } from "react-dom/server";
 import { ReactFlowProvider } from "@xyflow/react";
 import { toPng } from "html-to-image";
@@ -26,7 +27,9 @@ import {
   FileCode,
   FilePlus,
   FolderOpen,
+  History,
   Image as ImageIcon,
+  LayoutTemplate,
   Maximize2,
   Pause,
   Play,
@@ -36,10 +39,11 @@ import {
   Undo,
   Upload,
 } from "lucide-react";
-import type { DesignProject } from "@/lib/types";
+import type { DesignProject, NodeCapacity, ProjectVersion } from "@/lib/types";
 import {
   DEFAULT_EDGE_OPTIONS,
   RATE_DURATIONS,
+  findSavedProjectById,
   flowToProject,
   parseSavedProjects,
   projectToFlow,
@@ -54,12 +58,28 @@ import {
   serializeProjectJson,
 } from "@/lib/lab-export";
 import { KIND_ICON } from "@/lib/iso-node-svg";
+import { MAX_SAVED_PROJECTS } from "@/lib/lab-caps";
+import { validateArchitecture } from "@/lib/lab-validation";
+import {
+  addVersion,
+  createVersion,
+  restoreVersion,
+} from "@/lib/lab-versions";
+import {
+  templateToFlow,
+  type LabTemplateProject,
+} from "@/data/lab-templates";
 import type { NodeKind } from "@/lib/types";
 import LabCanvas from "@/components/lab/LabCanvas";
 import { useLabFlow } from "@/components/lab/useLabFlow";
 import { Button } from "@/components/ui/Button";
-import LabPalette, { type PaletteItem } from "@/components/lab/LabPalette";
+import { Input, Select } from "@/components/ui/FormControls";
+import LabPalette from "@/components/lab/LabPalette";
+import type { PaletteItem } from "@/lib/palette-data";
 import LabProperties from "@/components/lab/LabProperties";
+import LabValidationPanel from "@/components/lab/LabValidationPanel";
+import LabTemplatePicker from "@/components/lab/LabTemplatePicker";
+import LabVersionHistory from "@/components/lab/LabVersionHistory";
 
 const STORAGE_KEY = "sds-lab-projects";
 
@@ -72,7 +92,7 @@ function starterNodes(): LabFlowNode[] {
     x: number,
     y: number,
     description: string,
-    capacity: string,
+    capacity: NodeCapacity,
   ): LabFlowNode => ({
     id,
     type: "lab",
@@ -87,7 +107,7 @@ function starterNodes(): LabFlowNode[] {
       40,
       160,
       "People using the product from their browsers.",
-      "10k concurrent",
+      { value: 10000, unit: "connections" },
     ),
     base(
       "node-lb",
@@ -96,7 +116,7 @@ function starterNodes(): LabFlowNode[] {
       280,
       160,
       "Spreads incoming requests across healthy servers.",
-      "50k req / sec",
+      { value: 50000, unit: "req/s" },
     ),
     base(
       "node-app",
@@ -105,7 +125,7 @@ function starterNodes(): LabFlowNode[] {
       520,
       160,
       "Runs the application logic and talks to storage.",
-      "4 vCPU · 8 GB RAM",
+      { value: 4, unit: "vCPU" },
     ),
     base(
       "node-db",
@@ -114,7 +134,7 @@ function starterNodes(): LabFlowNode[] {
       780,
       70,
       "Relational store for structured data that must stay consistent.",
-      "500 GB · primary + replica",
+      { value: 500, unit: "GB" },
     ),
     base(
       "node-cache",
@@ -123,7 +143,7 @@ function starterNodes(): LabFlowNode[] {
       780,
       250,
       "In-memory store for hot data and session state.",
-      "8 GB · TTL 1 h",
+      { value: 8, unit: "GB" },
     ),
   ];
 }
@@ -156,9 +176,29 @@ function readSavedProjects(): DesignProject[] {
 }
 
 function DesignLabInner() {
+  const searchParams = useSearchParams();
+  // Deep link from /projects and /dashboard (?project=<id>): resolve
+  // the saved project once, during the first render, from the URL
+  // param and the stored projects. An unknown id or a corrupt save
+  // resolves to null and the starter stays on the canvas — a bad
+  // link must never crash the page or show an error page. Reading
+  // storage here matches how savedProjects below is initialised,
+  // and the canvas opens on the linked project instead of flashing
+  // the starter first. The param stays in the URL; no redirect, so
+  // no reload loop.
+  const [linkedProject] = useState<DesignProject | null>(() => {
+    if (typeof window === "undefined") return null;
+    const linkedId = searchParams.get("project");
+    if (!linkedId) return null;
+    return findSavedProjectById(
+      window.localStorage.getItem(STORAGE_KEY),
+      linkedId,
+    );
+  });
+  const linkedFlow = linkedProject ? projectToFlow(linkedProject) : null;
   const flow = useLabFlow({
-    initialNodes: starterNodes(),
-    initialEdges: starterEdges(),
+    initialNodes: linkedFlow?.nodes ?? starterNodes(),
+    initialEdges: linkedFlow?.edges ?? starterEdges(),
   });
   const {
     nodes,
@@ -187,7 +227,7 @@ function DesignLabInner() {
     handleSelectionChange,
     handleNodeDragStart,
     handleNodeDragStop,
-    refit,
+    fitAll,
     playing,
     togglePlaying,
     trafficRate,
@@ -195,25 +235,89 @@ function DesignLabInner() {
     scenario,
     handleScenario,
     eventLog,
+    capMessage,
   } = flow;
 
-  const [projectId, setProjectId] = useState<string>("starter");
-  const [projectName, setProjectName] = useState("Untitled design");
+  const [projectId, setProjectId] = useState<string>(
+    linkedProject?.id ?? "starter",
+  );
+  const [projectName, setProjectName] = useState(
+    linkedProject?.name ?? "Untitled design",
+  );
   // Lazy initializer instead of an effect: localStorage is read once,
   // on the client, when this component first renders.
   const [savedProjects, setSavedProjects] = useState<DesignProject[]>(() =>
     typeof window === "undefined" ? [] : readSavedProjects(),
   );
   const [showLoadPanel, setShowLoadPanel] = useState(false);
-  const [saveMessage, setSaveMessage] = useState("");
+  const [showTemplates, setShowTemplates] = useState(false);
+  const [showVersions, setShowVersions] = useState(false);
+  const [versions, setVersions] = useState<ProjectVersion[]>(
+    linkedProject?.versions ?? [],
+  );
+  const [saveMessage, setSaveMessage] = useState(
+    linkedProject ? `Loaded “${linkedProject.name}”.` : "",
+  );
   const [importError, setImportError] = useState("");
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+
+  // Live validation findings for the current canvas.
+  const findings = useMemo(
+    () =>
+      validateArchitecture(
+        nodes.map((node) => ({
+          id: node.id,
+          kind: node.data.kind,
+          label: node.data.label,
+          data: node.data,
+        })),
+        edges.map((edge) => ({
+          id: edge.id,
+          source: edge.source,
+          target: edge.target,
+          label: typeof edge.label === "string" ? edge.label : undefined,
+          kind: edge.data?.kind,
+        })),
+      ),
+    [nodes, edges],
+  );
+  const nodeLabels = useMemo(
+    () => new Map(nodes.map((node) => [node.id, node.data.label])),
+    [nodes],
+  );
+
+  /** The current canvas as a stored project, versions included. */
+  function currentProject(): DesignProject {
+    return flowToProject({
+      id: projectId,
+      name: projectName.trim() || "Untitled design",
+      updatedAt: new Date().toISOString(),
+      nodes,
+      edges,
+      versions: versions.length > 0 ? versions : undefined,
+    });
+  }
+
+  /** Write the saved-projects list, surfacing a plain error when storage refuses. */
+  function persistSavedProjects(saved: DesignProject[]): boolean {
+    try {
+      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+      setSavedProjects(saved);
+      return true;
+    } catch {
+      setImportError(
+        "Could not save: this browser's storage is full. Remove a saved project and try again.",
+      );
+      return false;
+    }
+  }
 
   function handleNew() {
     pushHistory();
     loadFlow([], []);
     setProjectId(`project-${Date.now()}`);
     setProjectName("Untitled design");
+    setVersions([]);
     setSaveMessage("");
   }
 
@@ -223,25 +327,72 @@ function DesignLabInner() {
   }
 
   function handleSave() {
-    const name = projectName.trim() || "Untitled design";
-    const project = flowToProject({
-      id: projectId,
-      name,
-      updatedAt: new Date().toISOString(),
-      nodes,
-      edges,
-    });
+    const project = currentProject();
     const saved = readSavedProjects();
     const index = saved.findIndex((item) => item.id === project.id);
+    if (index < 0 && saved.length >= MAX_SAVED_PROJECTS) {
+      setImportError(
+        `This browser already holds ${MAX_SAVED_PROJECTS} saved projects, the maximum. Delete one before saving another.`,
+      );
+      return;
+    }
+    setImportError("");
     if (index >= 0) {
       saved[index] = project;
     } else {
       saved.push(project);
     }
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-    setSavedProjects(saved);
-    setProjectName(name);
-    setSaveMessage(`Saved “${name}” to this browser.`);
+    if (!persistSavedProjects(saved)) return;
+    setProjectName(project.name);
+    setSaveMessage(`Saved “${project.name}” to this browser.`);
+  }
+
+  function handleSaveVersion(label: string) {
+    const project = currentProject();
+    const version = createVersion(
+      project,
+      label || `Version ${versions.length + 1}`,
+    );
+    const next = addVersion(project, version);
+    const updatedVersions = next.versions ?? [];
+    setVersions(updatedVersions);
+    const saved = readSavedProjects();
+    const index = saved.findIndex((item) => item.id === project.id);
+    if (index >= 0) {
+      saved[index] = next;
+    } else if (saved.length < MAX_SAVED_PROJECTS) {
+      saved.push(next);
+    }
+    if (persistSavedProjects(saved)) {
+      setSaveMessage(`Saved version “${version.label}”.`);
+    }
+  }
+
+  function handleRestoreVersion(versionId: string) {
+    const restored = restoreVersion(currentProject(), versionId);
+    if (!restored) {
+      setImportError("That version could not be found.");
+      return;
+    }
+    pushHistory();
+    const loaded = projectToFlow(restored);
+    loadFlow(loaded.nodes, loaded.edges);
+    setImportError("");
+    const version = versions.find((entry) => entry.id === versionId);
+    setSaveMessage(
+      version ? `Restored version “${version.label}”.` : "Restored version.",
+    );
+  }
+
+  function handleLoadTemplate(template: LabTemplateProject) {
+    pushHistory();
+    const loaded = templateToFlow(template);
+    loadFlow(loaded.nodes, loaded.edges);
+    setProjectId(`template-${template.id}`);
+    setProjectName(template.name);
+    setVersions([]);
+    setShowTemplates(false);
+    setSaveMessage(`Loaded the “${template.name}” template. Edit it as your own design.`);
   }
 
   function handleLoad(project: DesignProject) {
@@ -250,14 +401,14 @@ function DesignLabInner() {
     loadFlow(loaded.nodes, loaded.edges);
     setProjectId(project.id);
     setProjectName(project.name);
+    setVersions(project.versions ?? []);
     setShowLoadPanel(false);
     setSaveMessage(`Loaded “${project.name}”.`);
   }
 
   function handleDeleteSaved(id: string) {
     const saved = readSavedProjects().filter((project) => project.id !== id);
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-    setSavedProjects(saved);
+    persistSavedProjects(saved);
   }
 
   /** Download a file the browser just built, from a blob or a data URL. */
@@ -275,19 +426,12 @@ function DesignLabInner() {
   }
 
   function handleExportJson() {
-    const name = projectName.trim() || "Untitled design";
-    const project = flowToProject({
-      id: projectId,
-      name,
-      updatedAt: new Date().toISOString(),
-      nodes,
-      edges,
-    });
+    const project = currentProject();
     downloadFile(
-      projectFilename(name, "json"),
+      projectFilename(project.name, "json"),
       new Blob([serializeProjectJson(project)], { type: "application/json" }),
     );
-    setSaveMessage(`Exported “${name}” as JSON.`);
+    setSaveMessage(`Exported “${project.name}” as JSON.`);
   }
 
   function handleImportFile(file: File) {
@@ -303,7 +447,12 @@ function DesignLabInner() {
       loadFlow(loaded.nodes, loaded.edges);
       setProjectId(result.project.id);
       setProjectName(result.project.name);
-      setSaveMessage(`Imported “${result.project.name}”.`);
+      setVersions(result.project.versions ?? []);
+      setSaveMessage(
+        result.warnings && result.warnings.length > 0
+          ? `Imported “${result.project.name}”. ${result.warnings.join(" ")}`
+          : `Imported “${result.project.name}”.`,
+      );
     });
   }
 
@@ -359,12 +508,12 @@ function DesignLabInner() {
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex min-w-0 flex-1 items-center gap-2 sm:flex-none">
             <span className="sr-only">Project name</span>
-            <input
+            <Input
               type="text"
               value={projectName}
               onChange={(event) => setProjectName(event.target.value)}
               aria-label="Project name"
-              className="w-full min-w-0 rounded-md border-2 border-line-strong bg-bg px-2.5 py-1.5 font-display text-sm font-bold sm:w-56"
+              className="min-w-0 font-display font-bold sm:w-56"
             />
           </label>
           <Button variant="secondary" size="sm" onClick={handleSave}>
@@ -400,11 +549,33 @@ function DesignLabInner() {
           >
             <Redo className="h-4 w-4" aria-hidden /> Redo
           </Button>
-          <Button variant="secondary" size="sm" onClick={refit}>
+          <Button variant="secondary" size="sm" onClick={fitAll}>
             <Maximize2 className="h-4 w-4" aria-hidden /> Fit view
           </Button>
           <Button variant="secondary" size="sm" onClick={handleExportJson}>
             <Download className="h-4 w-4" aria-hidden /> Export JSON
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setShowTemplates((value) => !value);
+              setShowVersions(false);
+            }}
+            aria-expanded={showTemplates}
+          >
+            <LayoutTemplate className="h-4 w-4" aria-hidden /> Templates
+          </Button>
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => {
+              setShowVersions((value) => !value);
+              setShowTemplates(false);
+            }}
+            aria-expanded={showVersions}
+          >
+            <History className="h-4 w-4" aria-hidden /> Versions
           </Button>
           <Button
             variant="secondary"
@@ -436,6 +607,11 @@ function DesignLabInner() {
         {importError && (
           <p className="mt-2 text-sm text-danger" role="alert">
             {importError}
+          </p>
+        )}
+        {capMessage && (
+          <p className="mt-2 text-sm text-danger" role="alert">
+            {capMessage}
           </p>
         )}
         {saveMessage && (
@@ -509,6 +685,7 @@ function DesignLabInner() {
             onNodeDragStart={handleNodeDragStart}
             onNodeDragStop={handleNodeDragStop}
             fitViewRef={flow.fitViewRef}
+            fitAllRef={flow.fitAllRef}
             view={view}
             onToggleView={toggleView}
             onTidyUp={tidyUp}
@@ -538,6 +715,24 @@ function DesignLabInner() {
         />
       </div>
 
+      {/* Validation, templates and versions live under the canvas: the
+          findings update as the graph is edited, and templates and
+          versions are actions on the same project, not separate pages. */}
+      <LabValidationPanel findings={findings} nodeLabels={nodeLabels} />
+      {showTemplates && (
+        <LabTemplatePicker
+          onLoad={handleLoadTemplate}
+          onClose={() => setShowTemplates(false)}
+        />
+      )}
+      {showVersions && (
+        <LabVersionHistory
+          versions={versions}
+          onSaveVersion={handleSaveVersion}
+          onRestore={handleRestoreVersion}
+        />
+      )}
+
       {/* Bottom simulation bar */}
       <footer className="border-t-2 border-line bg-surface px-4 py-3">
         <div className="flex flex-wrap items-center gap-2">
@@ -555,36 +750,36 @@ function DesignLabInner() {
 
           <label className="inline-flex items-center gap-2 text-sm">
             <span className="font-display text-xs font-bold">Traffic rate</span>
-            <select
+            <Select
               value={trafficRate}
               onChange={(event) =>
                 setTrafficRate(
                   event.target.value as typeof trafficRate,
                 )
               }
-              className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
+              className="w-auto"
             >
               <option value="Low">Low</option>
               <option value="Normal">Normal</option>
               <option value="High">High</option>
-            </select>
+            </Select>
           </label>
 
           <label className="inline-flex items-center gap-2 text-sm">
             <span className="font-display text-xs font-bold">Scenario</span>
-            <select
+            <Select
               value={scenario}
               onChange={(event) =>
                 handleScenario(
                   event.target.value as typeof scenario,
                 )
               }
-              className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
+              className="w-auto"
             >
               <option value="normal">Normal</option>
               <option value="spike">Traffic spike</option>
               <option value="failure">Node failure</option>
-            </select>
+            </Select>
           </label>
         </div>
 
@@ -618,9 +813,19 @@ function DesignLabInner() {
 }
 
 export default function DesignLabPage() {
+  // useSearchParams needs a Suspense boundary so the page still
+  // prerenders statically; the inner component reads the param.
   return (
     <ReactFlowProvider>
-      <DesignLabInner />
+      <Suspense
+        fallback={
+          <div className="mx-auto w-full max-w-5xl px-4 py-10 sm:px-6">
+            <p className="text-muted">Loading Design Lab…</p>
+          </div>
+        }
+      >
+        <DesignLabInner />
+      </Suspense>
     </ReactFlowProvider>
   );
 }

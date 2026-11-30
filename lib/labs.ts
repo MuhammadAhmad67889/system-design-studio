@@ -48,7 +48,7 @@ export function countNodesOfKind(
   ).length;
 }
 
-/** Is there a direct edge between a node of one kind and a node of another (either direction)? */
+/** Is there a direct edge from a node of one kind to a node of another? Direction matters: an edge from A to B is not an edge from B to A. A request flows one way, and a check that asks "does the server reach the cache" must not pass when the arrow points the other way. */
 export function hasEdgeBetweenKinds(
   nodes: CheckNode[],
   edges: CheckEdge[],
@@ -59,17 +59,15 @@ export function hasEdgeBetweenKinds(
   return edges.some((edge) => {
     const sourceKind = byId.get(edge.source);
     const targetKind = byId.get(edge.target);
-    return (
-      (sourceKind === fromKind && targetKind === toKind) ||
-      (sourceKind === toKind && targetKind === fromKind)
-    );
+    return sourceKind === fromKind && targetKind === toKind;
   });
 }
 
 /**
- * Is there a path between a node of one kind and a node of another,
- * following edges in either direction? Breadth-first search over
- * the undirected canvas graph.
+ * Is there a directed path from a node of one kind to a node of
+ * another, following edges in their own direction? Breadth-first
+ * search over the directed canvas graph: an edge is followed only
+ * from its source to its target, never backwards.
  */
 export function hasPathBetweenKinds(
   nodes: CheckNode[],
@@ -82,7 +80,6 @@ export function hasPathBetweenKinds(
   for (const edge of edges) {
     if (!byId.has(edge.source) || !byId.has(edge.target)) continue;
     neighbours.set(edge.source, [...(neighbours.get(edge.source) ?? []), edge.target]);
-    neighbours.set(edge.target, [...(neighbours.get(edge.target) ?? []), edge.source]);
   }
   const starts = nodes.filter((node) => node.kind === fromKind).map((node) => node.id);
   const targets = new Set(

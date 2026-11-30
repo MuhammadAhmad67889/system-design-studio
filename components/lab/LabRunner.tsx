@@ -35,17 +35,19 @@ import type { Lab, LabTemplate, NodeStatus } from "@/lib/types";
 import { autoChecks, evaluateLabCheck, passedAutoCheckCount } from "@/lib/labs";
 import { getLesson } from "@/lib/content";
 import { useProgressStore } from "@/store/progress-store";
-import { RATE_DURATIONS } from "@/lib/lab-flow";
+import { RATE_DURATIONS, migrateCapacity } from "@/lib/lab-flow";
 import LabCanvas, {
   DEFAULT_EDGE_OPTIONS,
   type LabFlowEdge,
   type LabFlowNode,
 } from "@/components/lab/LabCanvas";
 import { useLabFlow } from "@/components/lab/useLabFlow";
-import LabPalette, { PALETTE_GROUPS } from "@/components/lab/LabPalette";
+import LabPalette from "@/components/lab/LabPalette";
+import { PALETTE_GROUPS } from "@/lib/palette-data";
 import LabProperties from "@/components/lab/LabProperties";
 import { Badge, difficultyTone } from "@/components/ui/Badge";
 import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/FormControls";
 import { Card } from "@/components/ui/Card";
 
 /** Palette defaults for a template node that carries no description. */
@@ -60,7 +62,7 @@ function paletteDefaults(
     if (found)
       return { description: found.description, capacity: found.capacity };
   }
-  return { description: "", capacity: "" };
+  return { description: "", capacity: undefined };
 }
 
 /** Same template-to-flow shape as the Design Lab's projectToFlow. */
@@ -79,7 +81,12 @@ function templateToFlow(template: LabTemplate): {
           label: node.label,
           kind: node.kind,
           description: node.description ?? defaults.description,
-          capacity: node.capacity ?? defaults.capacity,
+          // Lab templates still carry the old free-text capacity;
+          // migrate it here so the canvas always holds a number.
+          capacity:
+            node.capacity !== undefined
+              ? migrateCapacity(node.capacity, node.kind)
+              : defaults.capacity,
           status: "healthy" as NodeStatus,
         },
       };
@@ -128,7 +135,7 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
     handleSelectionChange,
     handleNodeDragStart,
     handleNodeDragStop,
-    refit,
+    fitAll,
     playing,
     togglePlaying,
     trafficRate,
@@ -468,7 +475,7 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
             <Button
               variant="secondary"
               size="sm"
-              onClick={refit}
+              onClick={fitAll}
             >
               <Maximize2 className="h-4 w-4" aria-hidden /> Fit view
             </Button>
@@ -493,6 +500,7 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                 onNodeDragStart={handleNodeDragStart}
                 onNodeDragStop={handleNodeDragStop}
                 fitViewRef={flow.fitViewRef}
+                fitAllRef={flow.fitAllRef}
                 view={view}
                 onToggleView={toggleView}
                 onTidyUp={tidyUp}
@@ -522,36 +530,36 @@ function LabRunnerInner({ lab }: { lab: Lab }) {
                 <span className="font-display text-xs font-bold">
                   Traffic rate
                 </span>
-                <select
+                <Select
                   value={trafficRate}
                   onChange={(event) =>
                     setTrafficRate(
                       event.target.value as typeof trafficRate,
                     )
                   }
-                  className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
+                  className="w-auto"
                 >
                   <option value="Low">Low</option>
                   <option value="Normal">Normal</option>
                   <option value="High">High</option>
-                </select>
+                </Select>
               </label>
 
               <label className="inline-flex items-center gap-2 text-sm">
                 <span className="font-display text-xs font-bold">Scenario</span>
-                <select
+                <Select
                   value={scenario}
                   onChange={(event) =>
                     handleScenario(
                       event.target.value as typeof scenario,
                     )
                   }
-                  className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
+                  className="w-auto"
                 >
                   <option value="normal">Normal</option>
                   <option value="spike">Traffic spike</option>
                   <option value="failure">Node failure</option>
-                </select>
+                </Select>
               </label>
             </div>
 

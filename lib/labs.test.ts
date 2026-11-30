@@ -45,10 +45,16 @@ describe('countNodesOfKind', () => {
 });
 
 describe('hasEdgeBetweenKinds', () => {
-  it('finds a direct edge in either direction', () => {
+  it('finds a direct edge in the direction it points', () => {
     expect(hasEdgeBetweenKinds(nodes, edges, 'lb', 'server')).toBe(true);
-    expect(hasEdgeBetweenKinds(nodes, edges, 'server', 'lb')).toBe(true);
     expect(hasEdgeBetweenKinds(nodes, edges, 'server', 'db')).toBe(true);
+  });
+
+  it('does not count an edge backwards: direction matters', () => {
+    // The only server-to-database edge runs app1 -> db. Asking the
+    // other way round, or for the reverse of lb -> app1, must fail.
+    expect(hasEdgeBetweenKinds(nodes, edges, 'server', 'lb')).toBe(false);
+    expect(hasEdgeBetweenKinds(nodes, edges, 'db', 'server')).toBe(false);
   });
 
   it('returns false when no direct edge exists', () => {
@@ -61,6 +67,13 @@ describe('hasPathBetweenKinds', () => {
   it('finds a path through intermediate nodes', () => {
     expect(hasPathBetweenKinds(nodes, edges, 'client', 'db')).toBe(true);
     expect(hasPathBetweenKinds(nodes, edges, 'client', 'server')).toBe(true);
+  });
+
+  it('does not follow edges backwards: a reversed path fails', () => {
+    // The graph runs users -> lb -> app1 -> db. From the database
+    // back toward the users there is no directed path.
+    expect(hasPathBetweenKinds(nodes, edges, 'db', 'client')).toBe(false);
+    expect(hasPathBetweenKinds(nodes, edges, 'server', 'lb')).toBe(false);
   });
 
   it('returns false when the graph is disconnected', () => {

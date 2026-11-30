@@ -28,6 +28,43 @@ const NODE_SEP = 48;
 const RANK_SEP = 96;
 
 /**
+ * A free spot for a node added with the palette "+" button (no drop
+ * position). The old default stacked new nodes near (120, 120), on
+ * top of the starter nodes. This scans a grid in reading order and
+ * returns the first cell whose box clears every existing node by a
+ * small margin; when the grid is full it goes below the lowest node,
+ * so a new node never lands on top of another one.
+ */
+export function findFreeSpot(
+  nodes: { x: number; y: number }[],
+): { x: number; y: number } {
+  const margin = 16;
+  const stepX = LAB_NODE_WIDTH + 60;
+  const stepY = LAB_NODE_HEIGHT + 50;
+  const startX = 40;
+  const startY = 40;
+  const columns = 6;
+  const rows = 6;
+  const clear = (x: number, y: number) =>
+    nodes.every(
+      (node) =>
+        x + LAB_NODE_WIDTH + margin <= node.x ||
+        node.x + LAB_NODE_WIDTH + margin <= x ||
+        y + LAB_NODE_HEIGHT + margin <= node.y ||
+        node.y + LAB_NODE_HEIGHT + margin <= y,
+    );
+  for (let row = 0; row < rows; row += 1) {
+    for (let column = 0; column < columns; column += 1) {
+      const x = startX + column * stepX;
+      const y = startY + row * stepY;
+      if (clear(x, y)) return { x, y };
+    }
+  }
+  const lowest = nodes.reduce((max, node) => Math.max(max, node.y), 0);
+  return { x: startX, y: lowest + stepY };
+}
+
+/**
  * New positions for every node, left to right with no overlaps.
  * Nodes not mentioned by any edge still get a placed position;
  * edges that point at an unknown node are ignored, never crash.

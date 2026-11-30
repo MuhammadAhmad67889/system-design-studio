@@ -19,12 +19,19 @@
  * step is still understandable with motion or images off.
  */
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import type {
   DiagramConfig,
   DiagramEdge,
   DiagramNode,
 } from "@/lib/types";
+import {
+  panViewBox,
+  viewBoxAttr,
+  ZOOM_STEP,
+  zoomViewBox,
+  type ViewBox,
+} from "@/lib/diagram-view";
 import {
   ISO_DIAGRAM_MUTED,
   ISO_DIAGRAM_TEXT,
@@ -34,6 +41,7 @@ import {
   KIND_ICON,
   STATUS_FILL,
   STATUS_LABEL,
+  edgeLabelLines,
   slabRightPoints,
   slabTopPoints,
   wrapText,
@@ -105,15 +113,21 @@ function edgeId(edge: DiagramEdge): string {
  * Midpoint of an edge, where its label sits (slightly above the line).
  * Edge labels are painted after the nodes (see below), so a label
  * wider than the gap between two boxes stays readable over the box
- * edges instead of hiding underneath them.
+ * edges instead of hiding underneath them. The gap is returned too,
+ * so the label can wrap to two short lines when one long line would
+ * sit across both borders.
  */
 function edgeLabelPosition(
   from: DiagramNode,
   to: DiagramNode,
-): { x: number; y: number } {
+): { x: number; y: number; gap: number } {
   const start = boundaryPoint(from, to);
   const end = boundaryPoint(to, from);
-  return { x: (start.x + end.x) / 2, y: (start.y + end.y) / 2 - 6 };
+  return {
+    x: (start.x + end.x) / 2,
+    y: (start.y + end.y) / 2 - 6,
+    gap: Math.hypot(end.x - start.x, end.y - start.y),
+  };
 }
 
 interface DiagramCanvasProps {
@@ -132,6 +146,97 @@ export function DiagramCanvas({
   speed = 1,
 }: DiagramCanvasProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  // Zoom and pan live in the viewBox: shrinking it zooms in,
+  // moving it pans. The full diagram is 720x400; the content
+  // bounds for clamping are the same rectangle.
+  const fullView: ViewBox = { x: 0, y: 0, w: 720, h: 400 };
+  const [viewBox, setViewBox] = useState<ViewBox>(fullView);
+  const dragRef = useRef<{ x: number; y: number } | null>(null);
+
+  // The scroll wheel zooms around the pointer. React's wheel
+  // handler is passive, so the native listener below owns it
+  // and can prevent the page from scrolling while zooming.
+  useEffect(() => {
+    const svg = svgRef.current;
+    if (!svg) return;
+    const onWheel = (event: WheelEvent) => {
+      event.preventDefault();
+      const rect = svg.getBoundingClientRect();
+      if (rect.width <= 0) return;
+      setViewBox((current) => {
+        const scale = current.w / rect.width;
+        const pointX = current.x + (event.clientX - rect.left) * scale;
+        const pointY =
+          current.y +
+          (event.clientY - rect.top) * (current.h / rect.height);
+        return zoomViewBox(
+          current,
+          event.deltaY > 0 ? 1 / ZOOM_STEP : ZOOM_STEP,
+          pointX,
+          pointY,
+          fullView,
+        );
+      });
+    };
+    svg.addEventListener("wheel", onWheel, { passive: false });
+    return () => svg.removeEventListener("wheel", onWheel);
+    // The full view never changes, so the listener is attached once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  const zoomPercent = Math.round((fullView.w / viewBox.w) * 100);
+
+  const zoomAtCentre = (factor: number) => {
+    setViewBox((current) =>
+      zoomViewBox(
+        current,
+        factor,
+        current.x + current.w / 2,
+        current.y + current.h / 2,
+        fullView,
+      ),
+    );
+  };
+
+  const onPointerDown = (event: React.PointerEvent<SVGSVGElement>) => {
+    dragRef.current = { x: event.clientX, y: event.clientY };
+    // Pointer capture keeps the drag on the diagram when the
+    // pointer leaves it; not every environment offers it.
+    if (typeof event.currentTarget.setPointerCapture === "function") {
+      try {
+        event.currentTarget.setPointerCapture(event.pointerId);
+      } catch {
+        // A pointer that is no longer active cannot be captured;
+        // the drag still works while the pointer stays over the svg.
+      }
+    }
+  };
+
+  const onPointerMove = (event: React.PointerEvent<SVGSVGElement>) => {
+    const last = dragRef.current;
+    const svg = svgRef.current;
+    if (!last || !svg) return;
+    const rect = svg.getBoundingClientRect();
+    // jsdom reports no layout size; fall back to the diagram's
+    // minimum rendered width so a drag still pans in tests.
+    const rectWidth = rect.width > 0 ? rect.width : 600;
+    const rectHeight = rect.height > 0 ? rect.height : 400;
+    const dx = event.clientX - last.x;
+    const dy = event.clientY - last.y;
+    dragRef.current = { x: event.clientX, y: event.clientY };
+    setViewBox((current) =>
+      panViewBox(
+        current,
+        (-dx * current.w) / rectWidth,
+        (-dy * current.h) / rectHeight,
+        fullView,
+      ),
+    );
+  };
+
+  const onPointerUp = () => {
+    dragRef.current = null;
+  };
 
   // SVG SMIL animation has no CSS play state, so pause it directly
   // when playback stops or the user prefers reduced motion.
@@ -171,12 +276,54 @@ export function DiagramCanvas({
 
   return (
     <figure className="w-full">
+      <div
+        className="mb-2 flex flex-wrap items-center gap-2"
+        role="group"
+        aria-label="Diagram zoom"
+      >
+        <span className="font-display text-xs font-bold">Zoom</span>
+        <button
+          type="button"
+          onClick={() => zoomAtCentre(1 / ZOOM_STEP)}
+          aria-label="Zoom out"
+          className="rounded-md border border-line px-2 py-1 text-sm"
+        >
+          −
+        </button>
+        <span className="min-w-12 text-center font-mono text-sm" aria-live="polite">
+          {zoomPercent}%
+        </span>
+        <button
+          type="button"
+          onClick={() => zoomAtCentre(ZOOM_STEP)}
+          aria-label="Zoom in"
+          className="rounded-md border border-line px-2 py-1 text-sm"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewBox(fullView)}
+          className="rounded-md border border-line px-2 py-1 text-sm"
+        >
+          Reset view
+        </button>
+        <span className="text-xs text-muted">
+          Drag to pan, scroll to zoom.
+        </span>
+      </div>
       <div className="overflow-x-auto">
         <svg
           ref={svgRef}
-          viewBox="0 0 720 400"
+          viewBox={viewBoxAttr(viewBox)}
           role="img"
           aria-label={diagram.caption}
+          data-testid="lesson-diagram"
+          onPointerDown={onPointerDown}
+          onPointerMove={onPointerMove}
+          onPointerUp={onPointerUp}
+          onPointerCancel={onPointerUp}
+          style={{ touchAction: "none", cursor: "grab" }}
           className="block h-auto w-full min-w-[600px] rounded-lg border border-line bg-raised"
         >
           <defs>
@@ -352,9 +499,16 @@ export function DiagramCanvas({
                     {line}
                   </text>
                 ))}
+                {/*
+                  The status dot, ring and text sit low and left of
+                  the top-right corner on purpose: the isometric
+                  slab's top face is a 12px strip across the top of
+                  the box, and at the old position (dot at 139,17)
+                  the pulse ring crossed its diagonal edge.
+                */}
                 <circle
-                  cx={node.x + 139}
-                  cy={node.y + 17}
+                  cx={node.x + 136}
+                  cy={node.y + 22}
                   r="4.5"
                   fill={STATUS_FILL[status]}
                   stroke={DIAGRAM_TEXT}
@@ -362,8 +516,8 @@ export function DiagramCanvas({
                 />
                 {showHealthRing ? (
                   <circle
-                    cx={node.x + 139}
-                    cy={node.y + 17}
+                    cx={node.x + 136}
+                    cy={node.y + 22}
                     r="9"
                     fill="none"
                     stroke={STATUS_FILL[status]}
@@ -374,8 +528,8 @@ export function DiagramCanvas({
                 ) : null}
                 {showStatusText ? (
                   <text
-                    x={node.x + 129}
-                    y={node.y + 20}
+                    x={node.x + 124}
+                    y={node.y + 25}
                     textAnchor="end"
                     fontSize="9"
                     fontWeight="700"
@@ -425,22 +579,27 @@ export function DiagramCanvas({
             const from = nodesById.get(edge.from);
             const to = nodesById.get(edge.to);
             if (!from || !to) return null;
-            const { x, y } = edgeLabelPosition(from, to);
+            const { x, y, gap } = edgeLabelPosition(from, to);
+            const lines = edgeLabelLines(edge.label, gap);
             return (
-              <text
-                key={`label-${edgeId(edge)}`}
-                x={x}
-                y={y}
-                textAnchor="middle"
-                fontSize="11"
-                fill={MUTED}
-                stroke={PAPER}
-                strokeWidth="4"
-                paintOrder="stroke"
-                strokeLinejoin="round"
-              >
-                {edge.label}
-              </text>
+              <g key={`label-${edgeId(edge)}`}>
+                {lines.map((line, i) => (
+                  <text
+                    key={`line-${i}`}
+                    x={x}
+                    y={y + i * 14}
+                    textAnchor="middle"
+                    fontSize="11"
+                    fill={MUTED}
+                    stroke={PAPER}
+                    strokeWidth="4"
+                    paintOrder="stroke"
+                    strokeLinejoin="round"
+                  >
+                    {line}
+                  </text>
+                ))}
+              </g>
             );
           })}
         </svg>

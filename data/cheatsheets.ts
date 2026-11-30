@@ -1,5 +1,5 @@
 /*
- * Cheatsheet library: six concise references for the studio.
+ * Cheatsheet library: twelve concise references for the studio.
  * All content is original teaching material written for this app.
  */
 
@@ -403,5 +403,362 @@ export const cheatsheets: Cheatsheet[] = [
       },
     ],
     relatedLessons: ['l32', 'l33', 'l34'],
+  },
+  {
+    id: 'load-balancing',
+    title: 'Load Balancing',
+    category: 'Scaling',
+    summary:
+      'How a front door spreads requests across servers: the strategies, the health checks, and the failure modes.',
+    difficulty: 'Intermediate',
+    readMin: 6,
+    sections: [
+      {
+        heading: 'What a load balancer does',
+        body: 'A load balancer sits in front of a pool of servers and hands each incoming request to one of them, so no single server carries the whole load. It is the one place where TLS ends, where rates can be limited, and where traffic can be watched. The balancer itself must be redundant, or it becomes the single point of failure it was meant to remove.',
+        bullets: [
+          'One front door, many servers behind it.',
+          'A single load balancer with no standby is a single point of failure.',
+        ],
+      },
+      {
+        heading: 'Round robin',
+        body: 'Round robin cycles through the servers in order: the first request goes to server one, the next to server two, and so on. It is simple and needs no state, and it is fair when servers are equal and requests cost about the same. It is unfair when servers differ in speed or when request costs vary widely, because it cannot see how busy each server already is.',
+        bullets: [
+          'Fair when servers are equal and requests cost the same.',
+          'Blind to real load: a slow server gets the same share as a fast one.',
+        ],
+      },
+      {
+        heading: 'Least connections',
+        body: 'Least connections sends each new request to the server with the fewest requests still running. It tracks real load, so it spreads work evenly when requests take very different amounts of time. It needs the balancer to know how many requests each server is handling, which is a small amount of state to keep.',
+        bullets: [
+          'Best when request costs vary a lot.',
+          'Needs live connection counts per server.',
+        ],
+      },
+      {
+        heading: 'Hash routing',
+        body: 'Hash routing sends the same key, usually a user id or an IP address, to the same server every time. That keeps a user\u2019s requests on one server, which helps when a server holds something per user. The cost is uneven load: a popular key can pile work onto one server, and adding or removing a server moves keys around.',
+        bullets: [
+          'Same key, same server: useful for per-user state.',
+          'A hot key can overload one server while the others idle.',
+        ],
+      },
+      {
+        heading: 'Health checks',
+        body: 'A health check is a small probe the balancer sends on a schedule, asking each server whether it is still able to serve. A server that stops answering leaves the pool, and returns when it answers again. Without health checks, a dead server keeps receiving requests and every one of them fails.',
+        bullets: [
+          'Check the real path, not just that the machine answers a ping.',
+          'A server that fails its checks leaves the pool automatically.',
+        ],
+      },
+      {
+        heading: 'Layer 4 vs layer 7',
+        body: 'A layer 4 balancer works on connections: it forwards TCP traffic without looking inside it, which is fast and simple. A layer 7 balancer works on requests: it can route by URL path or header, end TLS, and reject bad requests, at the cost of more work per request. Most web systems use layer 7 at the edge and layer 4 where raw speed matters.',
+        bullets: [
+          'Layer 4: fast, connection-level, blind to the request.',
+          'Layer 7: request-level routing, TLS termination, and smarter rules.',
+        ],
+      },
+    ],
+    relatedLessons: ['l5', 'l6', 'l7', 'l8'],
+  },
+  {
+    id: 'cap-theorem',
+    title: 'CAP Theorem',
+    category: 'Data & Storage',
+    summary:
+      'Consistency, availability, and partition tolerance: what the theorem really says, and how real systems choose.',
+    difficulty: 'Advanced',
+    readMin: 6,
+    sections: [
+      {
+        heading: 'The three properties',
+        body: 'Consistency means every read sees the latest write. Availability means every request gets an answer, even if it is not the latest. Partition tolerance means the system keeps working when the network splits and parts cannot talk to each other. A partition is not a rare disaster: networks drop packets and machines lose contact in normal operation, so partition tolerance is not optional.',
+        bullets: [
+          'Consistency: every read sees the latest write.',
+          'Availability: every request gets an answer.',
+          'Partition tolerance: the system works when the network splits.',
+        ],
+      },
+      {
+        heading: 'What the theorem actually says',
+        body: 'The theorem says that during a partition, a system must choose between consistency and availability: it cannot have both at once. When the network is healthy, it can have both. The common version, "pick two of three", misleads: partition tolerance is a fact of distributed life, and the real choice is made during a partition, not in advance.',
+        formula: 'During a partition: choose consistency or availability. When the network is healthy: have both.',
+      },
+      {
+        heading: 'Choosing consistency',
+        body: 'A CP system stops answering, or answers with an error, rather than risk a stale answer during a partition. Money movement, stock counts, and seat reservations usually choose consistency: a wrong answer is worse than no answer. The cost is that some requests fail while the partition lasts.',
+        bullets: [
+          'Wrong answers are worse than no answers for money and stock.',
+          'Some requests fail during a partition, by design.',
+        ],
+      },
+      {
+        heading: 'Choosing availability',
+        body: 'An AP system keeps answering during a partition, accepting that different copies may disagree for a while. A like count, a feed, or a product review can be slightly stale without harm. The system converges afterwards, when the partition heals and the copies catch up.',
+        bullets: [
+          'Every request gets an answer, even a slightly stale one.',
+          'Copies converge when the partition heals.',
+        ],
+      },
+      {
+        heading: 'Eventual consistency',
+        body: 'Eventual consistency is the AP promise: if writes stop, every copy will eventually hold the same value. The window of disagreement is bounded by replication lag, which is the time a write takes to reach the furthest copy. The design must say, per read, whether stale is acceptable: a user reading their own new post needs a fresh read, while a feed can tolerate a short delay.',
+        bullets: [
+          'The stale window is bounded by replication lag.',
+          'Decide per read, not per system, whether stale is acceptable.',
+        ],
+      },
+      {
+        heading: 'The practical takeaway',
+        body: 'Do not ask which of CAP a system "is". Ask what it does during a partition, and for which data. Most real systems are mixed: the payment path chooses consistency, the feed chooses availability, and both run in the same product. The per-read decision, not a single global choice, is what makes the design honest.',
+        bullets: [
+          'Money and stock: consistency. Feeds and likes: availability.',
+          'The choice is per read and per write, not per system.',
+        ],
+      },
+    ],
+    relatedLessons: ['l11', 'l27', 'l30', 'l31'],
+  },
+  {
+    id: 'message-queues',
+    title: 'Message Queues',
+    category: 'Communication',
+    summary:
+      'Decoupling with a durable middle: producers, consumers, delivery promises, and the dead-letter queue.',
+    difficulty: 'Intermediate',
+    readMin: 6,
+    sections: [
+      {
+        heading: 'The shape',
+        body: 'A queue sits between a producer and a consumer. The producer drops a message in and moves on; the consumer picks it up when it is ready. Neither side waits for the other, and neither side knows the other exists. The queue absorbs bursts: when producers outrun consumers, the messages wait in line instead of being dropped.',
+        bullets: [
+          'Producers never wait for consumers.',
+          'Bursts wait in the queue instead of dropping requests.',
+        ],
+      },
+      {
+        heading: 'Delivery promises',
+        body: 'At-most-once delivery may lose a message. At-least-once delivery may deliver it twice, and is the common choice: the consumer acknowledges each message, and the queue redelivers anything unacknowledged. Exactly-once delivery is a promise the queue alone cannot keep, since a crash between handling and acknowledging looks the same as a lost message. The honest design is at-least-once plus an idempotent consumer.',
+        bullets: [
+          'At-least-once is the practical default.',
+          'Exactly-once needs the consumer to be idempotent.',
+        ],
+        formula: 'At-least-once delivery plus an idempotent consumer behaves like exactly-once.',
+      },
+      {
+        heading: 'Acknowledgements and retries',
+        body: 'A consumer acknowledges a message only after handling it. If the consumer crashes before acknowledging, the message returns to the queue and another consumer tries it. Retries use backoff, so a failing message does not hammer the consumer in a tight loop, and a retry limit stops a poison message from retrying forever.',
+        bullets: [
+          'Acknowledge after handling, never before.',
+          'Backoff between retries; a limit on how many.',
+        ],
+      },
+      {
+        heading: 'The dead-letter queue',
+        body: 'A message that fails its retry limit moves to the dead-letter queue, where it waits for a human to look at it. Without a dead-letter queue, a poison message either retries forever or is silently dropped. The dead-letter queue is the difference between a message that is lost and a message that is waiting to be understood.',
+        bullets: [
+          'Failed messages go to the dead-letter queue, not to oblivion.',
+          'Someone must actually read the dead-letter queue.',
+        ],
+      },
+      {
+        heading: 'Ordering',
+        body: 'A queue with one consumer delivers in order. With many consumers, ordering is only guaranteed within a partition or a key: messages sharing a key go to the same partition and the same consumer, in order. Ordering across keys is not promised, and a design that needs global order from a parallel queue is fighting the tool.',
+        bullets: [
+          'Order is per key or per partition, not global.',
+          'One consumer: in order. Many consumers: order per key only.',
+        ],
+      },
+      {
+        heading: 'When not to use a queue',
+        body: 'A queue is the wrong tool when the caller needs an immediate answer, when the data must be queried, or when the work is really a scheduled job. A queue is also not a database: messages are consumed and gone, and the queue has no query language. Use it to decouple and to absorb bursts, not to store state.',
+        bullets: [
+          'Need an answer now? Call directly, do not queue.',
+          'Need to query it? That is a database, not a queue.',
+        ],
+      },
+    ],
+    relatedLessons: ['l22', 'l23', 'l24'],
+  },
+  {
+    id: 'api-design',
+    title: 'API Design',
+    category: 'Foundations',
+    summary:
+      'Resources, verbs, status codes, and the rules that keep an API safe to retry and easy to evolve.',
+    difficulty: 'Beginner',
+    readMin: 6,
+    sections: [
+      {
+        heading: 'Resources, not actions',
+        body: 'A REST API names things, not actions: /orders/42 is a resource, and the verb says what to do with it. GET reads, POST creates, PUT replaces, PATCH updates part, DELETE removes. An endpoint shaped like /getOrder or /deleteUser is a remote procedure call wearing a REST costume, and it loses the shared meaning the verbs carry.',
+        bullets: [
+          'Name the thing in the URL; put the action in the verb.',
+          'One resource, one URL: the same order is always /orders/42.',
+        ],
+      },
+      {
+        heading: 'Verbs and safety',
+        body: 'GET, PUT, and DELETE are idempotent: sending the same request twice has the same effect as sending it once, so they are safe to retry after a network failure. POST is not idempotent: sending it twice can create two things. A client that retries a POST needs an idempotency key, so the server recognises the retry as the same request.',
+        bullets: [
+          'GET, PUT, DELETE: safe to retry.',
+          'POST: needs an idempotency key before a client retries it.',
+        ],
+        formula: 'Idempotent verbs are safe to retry; POST needs an idempotency key.',
+      },
+      {
+        heading: 'Status codes',
+        body: 'Status codes report the outcome in a form every client understands: 2xx for success, 3xx for redirects, 4xx when the client asked for something wrong, 5xx when the server failed. A 200 response with an error hidden in the body breaks every client that trusts the code. Pick the code that matches the outcome, and put the detail in the body.',
+        bullets: [
+          '200 OK, 201 Created, 400 Bad Request, 401 Unauthorized, 403 Forbidden, 404 Not Found, 429 Too Many Requests, 500 Server Error.',
+          'Never return 200 for an error.',
+        ],
+      },
+      {
+        heading: 'Pagination',
+        body: 'A list endpoint never returns everything at once. Offset pagination (page 2 of 10) is simple but shifts when new items arrive, so a reader can see the same item twice or miss one. Cursor pagination (give me the next page after this item) stays stable as the list grows, which is why feeds and timelines use it.',
+        bullets: [
+          'Offset pages shift as items arrive; cursor pages stay stable.',
+          'Always cap the page size on the server, never trust the client to ask small.',
+        ],
+      },
+      {
+        heading: 'Versioning',
+        body: 'An API is a promise, and changing it breaks every client that trusted the old shape. Version in the URL or a header, keep the old version working while clients migrate, and add fields rather than renaming them. A breaking change is a new version, not a quiet edit.',
+        bullets: [
+          'Add fields; do not rename or remove them in place.',
+          'A breaking change is a new version, announced in advance.',
+        ],
+      },
+      {
+        heading: 'Errors that help',
+        body: 'An error response should say what went wrong and what the caller can do about it: a stable error code, a human sentence, and, for rate limits, a Retry-After hint. The caller should be able to fix the request from the response alone, without opening a support ticket or guessing.',
+        bullets: [
+          'A stable error code, a human sentence, and the next step.',
+          'Rate-limited? Say so, and say when to retry.',
+        ],
+      },
+    ],
+    relatedLessons: ['l20', 'l26'],
+  },
+  {
+    id: 'observability',
+    title: 'Observability',
+    category: 'Shipping',
+    summary:
+      'Metrics, logs, and traces: the three signals that tell you something is wrong, what happened, and where.',
+    difficulty: 'Intermediate',
+    readMin: 6,
+    sections: [
+      {
+        heading: 'Metrics: numbers over time',
+        body: 'A metric is a number measured over time: request rate, error rate, latency, queue depth, CPU. Metrics answer "is something wrong, and how bad is it" at a glance, and they are cheap to keep for months. Their weakness is averages: a healthy average can hide a slow tail, so watch percentiles (p50, p95, p99) beside the mean.',
+        bullets: [
+          'Rates, errors, durations, saturation: the numbers that describe health.',
+          'Watch p95 and p99, not just the average.',
+        ],
+      },
+      {
+        heading: 'Logs: what happened',
+        body: 'A log is a timestamped record of an event: a request arrived, a payment failed, a worker restarted. Logs answer "what happened" with detail that numbers cannot carry, but they cost storage and are hard to search when every service logs everything at debug level. Log the events that explain a decision, at a level that stays readable in production.',
+        bullets: [
+          'Log decisions and failures, not every heartbeat.',
+          'Structured logs (fields, not free text) are searchable; free text is not.',
+        ],
+      },
+      {
+        heading: 'Traces: where it went wrong',
+        body: 'A trace follows one request across services as a chain of spans, each with a name, a start time, and a duration. When a request is slow, the trace shows which span took the time, which no aggregate metric can do. Tracing needs one request id carried across every service call, and sampling, since tracing every request is expensive.',
+        bullets: [
+          'One request id, carried across every service.',
+          'Sample the traces: keep all the errors, a share of the rest.',
+        ],
+      },
+      {
+        heading: 'The four golden signals',
+        body: 'Four signals cover most of what a service needs to watch: latency (how long requests take), traffic (how many arrive), errors (how many fail), and saturation (how full the system is). If all four are healthy, the service is healthy. If one moves, it names the kind of problem before anyone opens a dashboard.',
+        bullets: [
+          'Latency, traffic, errors, saturation.',
+          'Alert on these four before adding anything else.',
+        ],
+      },
+      {
+        heading: 'Alerting on symptoms',
+        body: 'Alert on what users feel, not on what the machines feel. A CPU alert pages a human for a number that may not matter; a latency or error-rate alert pages for a real problem. Every alert needs a runbook: what to check first and what to do. An alert nobody acts on teaches the team to ignore alerts, which is worse than having none.',
+        bullets: [
+          'Page for symptoms (latency, errors), not for causes (CPU).',
+          'Every alert needs a runbook, or it will be ignored.',
+        ],
+      },
+      {
+        heading: 'Little\u2019s Law in production',
+        body: 'Little\u2019s Law, L = \u03bbW, is the quickest sanity check in observability: the average number of requests in the system equals the arrival rate times the average time in the system. If the arrival rate and the time in system are both known, the queue depth is predicted, and a depth far above the prediction means something is stuck.',
+        formula: 'L = \u03bbW: items in system = arrival rate x time in system.',
+      },
+    ],
+    relatedLessons: ['l2', 'l36'],
+  },
+  {
+    id: 'cloud-architecture',
+    title: 'Cloud Architecture',
+    category: 'Architecture',
+    summary:
+      'The building blocks of a cloud deployment: regions, networks, managed services, and the habits that keep them honest.',
+    difficulty: 'Intermediate',
+    readMin: 6,
+    sections: [
+      {
+        heading: 'Regions and availability zones',
+        body: 'A region is a geographic area with several availability zones: separate buildings with separate power and networks, a short distance apart. Deploying across zones means one building\u2019s failure does not take the system down. Deploying across regions protects against a whole region failing, at the cost of data that must be copied across a distance.',
+        bullets: [
+          'Zones protect against one building failing; regions protect against a whole area failing.',
+          'Data copied across regions arrives late: cross-region reads can be stale.',
+        ],
+      },
+      {
+        heading: 'Networks: public and private',
+        body: 'Servers that serve users live in public subnets; databases and internal services live in private subnets with no public address. A load balancer is the front door, and a NAT gateway lets private servers reach the internet for updates without being reachable from it. The rule is simple: nothing that holds data has a public address.',
+        bullets: [
+          'Public subnets: load balancers only.',
+          'Private subnets: app servers and databases, no public address.',
+        ],
+      },
+      {
+        heading: 'Managed services vs self-hosted',
+        body: 'A managed database, queue, or cache is operated by the provider: backups, patching, and failover are included, and the cost is a higher bill and less control. Self-hosting gives control and a lower bill, and hands you the pager for every failure. The honest choice weighs the team\u2019s operating capacity, not just the price.',
+        bullets: [
+          'Managed: the provider carries the pager.',
+          'Self-hosted: you carry it, and you keep the control.',
+        ],
+      },
+      {
+        heading: 'Serverless',
+        body: 'Serverless functions run only when called, and scale to zero when idle, so there is no server to keep warm and no bill for idle time. They fit event-driven work and bursty traffic. They fit badly when a call must stay warm, when start-up time matters, or when the work runs long: cold starts and time limits are real constraints, not footnotes.',
+        bullets: [
+          'Scales to zero, bills per call: good for bursty, event-driven work.',
+          'Cold starts and time limits rule it out for always-on or long work.',
+        ],
+      },
+      {
+        heading: 'Stateless services, stateful stores',
+        body: 'Cloud deployments work best when the compute is stateless and the state lives in managed stores: a database for records, a cache for hot reads, object storage for files, a queue for work. Any server can be replaced, any zone can fail, and the state survives because it never lived in the servers.',
+        bullets: [
+          'Servers are replaceable; stores are durable.',
+          'Session state lives in a shared store, never in server memory.',
+        ],
+      },
+      {
+        heading: 'The habits that keep it honest',
+        body: 'Cloud architecture fails quietly: an open storage bucket, a key in a repository, a backup nobody tested. The habits that stop it are boring and regular: least-privilege access, secrets in a manager, backups that are restored on a schedule, and infrastructure written as code so the deployment can be reviewed like any other change.',
+        bullets: [
+          'Least privilege for every service account.',
+          'Backups are tested by restoring them, not by assuming they work.',
+        ],
+      },
+    ],
+    relatedLessons: ['l5', 'l7', 'l27', 'l28', 'l35'],
   },
 ];

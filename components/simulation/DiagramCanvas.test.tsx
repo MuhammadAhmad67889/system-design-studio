@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it } from "vitest";
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { DiagramCanvas } from "@/components/simulation/DiagramCanvas";
 import type { DiagramConfig } from "@/lib/types";
 
@@ -374,5 +374,39 @@ describe("DiagramCanvas", () => {
       "var(--diagram-fill-monitoring)",
       "var(--diagram-fill-security)",
     ]);
+  });
+});
+
+describe("DiagramCanvas zoom and pan", () => {
+  it("zooms in on the Zoom in button and back out with Reset view", () => {
+    render(<DiagramCanvas diagram={diagram} playing={false} />);
+    const svg = screen.getByTestId("lesson-diagram");
+    expect(svg.getAttribute("viewBox")).toBe("0 0 720 400");
+    expect(screen.getByText("100%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const zoomed = svg.getAttribute("viewBox")!;
+    const width = Number(zoomed.split(" ")[2]);
+    expect(width).toBeLessThan(720);
+    expect(screen.getByText("125%")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Reset view" }));
+    expect(svg.getAttribute("viewBox")).toBe("0 0 720 400");
+  });
+
+  it("zooms out no further than the whole diagram", () => {
+    render(<DiagramCanvas diagram={diagram} playing={false} />);
+    const svg = screen.getByTestId("lesson-diagram");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom out" }));
+    expect(svg.getAttribute("viewBox")).toBe("0 0 720 400");
+  });
+
+  it("pans the view when dragged", () => {
+    render(<DiagramCanvas diagram={diagram} playing={false} />);
+    const svg = screen.getByTestId("lesson-diagram");
+    fireEvent.click(screen.getByRole("button", { name: "Zoom in" }));
+    const before = svg.getAttribute("viewBox")!;
+    fireEvent.pointerDown(svg, { clientX: 300, clientY: 200, pointerId: 1 });
+    fireEvent.pointerMove(svg, { clientX: 200, clientY: 200, pointerId: 1 });
+    fireEvent.pointerUp(svg, { pointerId: 1 });
+    expect(svg.getAttribute("viewBox")).not.toBe(before);
   });
 });

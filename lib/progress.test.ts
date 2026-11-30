@@ -10,6 +10,9 @@ import {
   littlesLaw,
   utilization,
   calculateCapacity,
+  todayKey,
+  isYesterday,
+  streakAfter,
 } from '@/lib/progress';
 import type { Chapter } from '@/lib/types';
 
@@ -183,5 +186,83 @@ describe('calculateCapacity', () => {
     expect(out.serversWithSpare).toBe(0);
     expect(out.utilizationPerServer).toBe(0);
     expect(out.headroomWithSpare).toBe(0);
+  });
+});
+
+describe('todayKey', () => {
+  it('formats a local date as YYYY-MM-DD', () => {
+    // Months are 0-based: 10 is November, 0 is January.
+    expect(todayKey(new Date(2026, 10, 29))).toBe('2026-11-29');
+    expect(todayKey(new Date(2026, 0, 5))).toBe('2026-01-05');
+  });
+
+  it('defaults to today in the same format', () => {
+    expect(todayKey()).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+describe('isYesterday', () => {
+  it('is true for the calendar day before', () => {
+    expect(isYesterday('2026-11-28', '2026-11-29')).toBe(true);
+  });
+
+  it('crosses month and year boundaries', () => {
+    expect(isYesterday('2026-10-31', '2026-11-01')).toBe(true);
+    expect(isYesterday('2025-12-31', '2026-01-01')).toBe(true);
+  });
+
+  it('is false for the same day or a longer gap', () => {
+    expect(isYesterday('2026-11-29', '2026-11-29')).toBe(false);
+    expect(isYesterday('2026-11-27', '2026-11-29')).toBe(false);
+    expect(isYesterday('2026-11-30', '2026-11-29')).toBe(false);
+  });
+
+  it('is false with no previous active day or a bad date', () => {
+    expect(isYesterday(null, '2026-11-29')).toBe(false);
+    expect(isYesterday('2026-02-30', '2026-11-29')).toBe(false);
+  });
+});
+
+describe('streakAfter', () => {
+  const today = '2026-11-29';
+
+  it('starts at 1 on the first active day', () => {
+    expect(streakAfter(null, 0, 0, today)).toEqual({
+      current: 1,
+      longest: 1,
+      lastActiveDate: today,
+    });
+  });
+
+  it('grows by one on a consecutive day', () => {
+    expect(streakAfter('2026-11-28', 3, 5, today)).toEqual({
+      current: 4,
+      longest: 5,
+      lastActiveDate: today,
+    });
+  });
+
+  it('restarts at 1 after a gap day, keeping the longest run', () => {
+    expect(streakAfter('2026-11-27', 4, 6, today)).toEqual({
+      current: 1,
+      longest: 6,
+      lastActiveDate: today,
+    });
+  });
+
+  it('is unchanged by a second activity on the same day', () => {
+    expect(streakAfter(today, 2, 3, today)).toEqual({
+      current: 2,
+      longest: 3,
+      lastActiveDate: today,
+    });
+  });
+
+  it('raises the longest run when the current streak passes it', () => {
+    expect(streakAfter('2026-11-28', 5, 5, today)).toEqual({
+      current: 6,
+      longest: 6,
+      lastActiveDate: today,
+    });
   });
 });

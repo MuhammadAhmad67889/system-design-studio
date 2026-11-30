@@ -40,5 +40,6 @@ export function Badge({
 export function difficultyTone(difficulty: Difficulty): BadgeTone {
   if (difficulty === "Beginner") return "leaf";
   if (difficulty === "Intermediate") return "amber";
-  return "lilac";
+  if (difficulty === "Advanced") return "lilac";
+  return "sky";
 }

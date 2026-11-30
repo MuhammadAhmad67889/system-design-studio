@@ -44,10 +44,6 @@ function maxOf(metrics: PlaygroundMetrics[], pick: (m: PlaygroundMetrics) => num
   return Math.max(...metrics.map(pick));
 }
 
-function meanOf(metrics: PlaygroundMetrics[], pick: (m: PlaygroundMetrics) => number): number {
-  return metrics.reduce((sum, m) => sum + pick(m), 0) / metrics.length;
-}
-
 /** Every number in a metrics snapshot must be a real, finite number. */
 function expectFiniteMetrics(metrics: PlaygroundMetrics[]): void {
   for (const m of metrics) {
@@ -194,12 +190,16 @@ describe('scenario directions', () => {
     expect(maxOf(metrics, (m) => m.queueDepth)).toBeGreaterThanOrEqual(450);
   });
 
-  it('network-latency raises latency', () => {
+  it('network-latency raises latency from 10 to 30 seconds, then returns to normal', () => {
+    // The window changed in step 2d: the extra latency used to last
+    // the whole run; now it applies only inside the 10-30s window.
     const slow = run('network-latency');
     const baseline = run('baseline');
-    expect(meanOf(slow.metrics, (m) => m.latencyMs)).toBeGreaterThan(
-      meanOf(baseline.metrics, (m) => m.latencyMs) + 200,
-    );
+    const inWindow = slow.metrics.filter((m) => m.timeSec >= 10 && m.timeSec < 30);
+    const after = slow.metrics.filter((m) => m.timeSec >= 35);
+    const baselineMax = maxOf(baseline.metrics, (m) => m.latencyMs);
+    expect(maxOf(inWindow, (m) => m.latencyMs)).toBeGreaterThan(baselineMax + 200);
+    expect(maxOf(after, (m) => m.latencyMs)).toBeLessThanOrEqual(baselineMax + 30);
   });
 });
 

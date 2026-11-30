@@ -5,26 +5,29 @@
  * each input calls a store action.
  */
 
-import { Pause, Play, RotateCcw, StepForward } from "lucide-react";
+import { Pause, Play, RotateCcw, Square, StepForward } from "lucide-react";
 import { SCENARIOS, type ScenarioId } from "@/lib/playground";
 import { usePlaygroundStore } from "@/store/playground-store";
 import { Button } from "@/components/ui/Button";
 import { Card } from "@/components/ui/Card";
+import { Select } from "@/components/ui/FormControls";
 
 const SPEEDS = [0.5, 1, 2, 3];
 
 const sliderClass =
   "w-full accent-[var(--accent)]";
-const selectClass =
-  "w-full rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm";
-
 export function PlaygroundControls() {
   const playing = usePlaygroundStore((state) => state.playing);
+  const stopped = usePlaygroundStore((state) => state.stopped);
+  const stoppedReason = usePlaygroundStore((state) => state.stoppedReason);
+  const maxDurationSec = usePlaygroundStore((state) => state.maxDurationSec);
   const speed = usePlaygroundStore((state) => state.speed);
   const scenario = usePlaygroundStore((state) => state.scenario);
   const params = usePlaygroundStore((state) => state.params);
   const play = usePlaygroundStore((state) => state.play);
   const pause = usePlaygroundStore((state) => state.pause);
+  const stop = usePlaygroundStore((state) => state.stop);
+  const setMaxDurationSec = usePlaygroundStore((state) => state.setMaxDurationSec);
   const step = usePlaygroundStore((state) => state.step);
   const setSpeed = usePlaygroundStore((state) => state.setSpeed);
   const setScenario = usePlaygroundStore((state) => state.setScenario);
@@ -43,6 +46,7 @@ export function PlaygroundControls() {
         <Button
           onClick={playing ? pause : play}
           aria-label={playing ? "Pause simulation" : "Play simulation"}
+          disabled={stopped}
         >
           {playing ? (
             <>
@@ -54,32 +58,66 @@ export function PlaygroundControls() {
             </>
           )}
         </Button>
-        <Button variant="secondary" onClick={step}>
+        <Button variant="secondary" onClick={step} disabled={stopped}>
           <StepForward className="h-4 w-4" aria-hidden /> Step
+        </Button>
+        <Button variant="secondary" onClick={stop} disabled={stopped}>
+          <Square className="h-4 w-4" aria-hidden /> Stop
         </Button>
         <Button variant="secondary" onClick={reset}>
           <RotateCcw className="h-4 w-4" aria-hidden /> Reset
         </Button>
         <label className="inline-flex items-center gap-2 text-sm">
           <span className="font-display text-xs font-bold">Speed</span>
-          <select
+          <Select
             value={speed}
             onChange={(event) => setSpeed(Number(event.target.value))}
             aria-label="Playback speed"
-            className="rounded-md border-2 border-line-strong bg-bg px-2 py-1.5 text-sm"
+            className="w-auto bg-bg px-2 py-1.5"
           >
             {SPEEDS.map((value) => (
               <option key={value} value={value}>
                 {value}×
               </option>
             ))}
-          </select>
+          </Select>
         </label>
       </div>
       <p className="mt-2 text-sm text-muted">
-        Step advances the simulation one small tick while paused. Reset
-        returns to the start of the current scenario.
+        Step advances the simulation one small tick while paused. Stop
+        ends the run and freezes the state — the history keeps the
+        full record, and only Reset starts a new run. Reset returns
+        to the start of the current scenario.
       </p>
+      {stopped && stoppedReason ? (
+        <p className="mt-2 text-sm font-bold" role="status">
+          Run stopped: {stoppedReason}
+        </p>
+      ) : null}
+
+      {/* Maximum run length */}
+      <div className="mt-5">
+        <label
+          htmlFor="playground-max-duration"
+          className="font-display text-xs font-bold"
+        >
+          Maximum run length: {maxDurationSec}s
+        </label>
+        <input
+          id="playground-max-duration"
+          type="range"
+          min={30}
+          max={600}
+          step={30}
+          value={maxDurationSec}
+          onChange={(event) => setMaxDurationSec(Number(event.target.value))}
+          className={`mt-1 ${sliderClass}`}
+        />
+        <p className="text-xs text-muted">
+          The run stops by itself when it reaches this length, and the
+          timeline says so.
+        </p>
+      </div>
 
       {/* Scenario */}
       <div className="mt-5">
@@ -89,20 +127,20 @@ export function PlaygroundControls() {
         >
           Scenario
         </label>
-        <select
+        <Select
           id="playground-scenario"
           value={scenario}
           onChange={(event) =>
             setScenario(event.target.value as ScenarioId)
           }
-          className={`mt-1 ${selectClass}`}
+          className="mt-1 bg-bg px-2 py-1.5"
         >
           {SCENARIOS.map((item) => (
             <option key={item.id} value={item.id}>
               {item.title}
             </option>
           ))}
-        </select>
+        </Select>
         <p className="mt-1 text-sm text-muted">
           {activeScenario.description}
         </p>
@@ -176,7 +214,8 @@ export function PlaygroundControls() {
             className={`mt-1 ${sliderClass}`}
           />
           <p className="text-xs text-muted">
-            Share of reads served from cache.
+            Share of reads for the most popular keys. The cache
+            panel shows the hit rate the cache actually measures.
           </p>
         </div>
       </div>

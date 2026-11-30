@@ -26,6 +26,7 @@ import { DiagramCanvas } from "@/components/simulation/DiagramCanvas";
 import { MetricStrip } from "@/components/simulation/MetricStrip";
 import { PlaybackControls } from "@/components/simulation/PlaybackControls";
 import { Button } from "@/components/ui/Button";
+import { Select } from "@/components/ui/FormControls";
 
 const STEP_DURATION_MS = 2600;
 export const PLAYBACK_SPEEDS = [0.5, 1, 2, 3];
@@ -194,18 +195,18 @@ export function SimulationPlayer({ lesson }: { lesson: Lesson }) {
             htmlFor="sim-speed"
           >
             Speed
-            <select
+            <Select
               id="sim-speed"
               value={speed}
               onChange={(event) => setSpeed(Number(event.target.value))}
-              className="rounded-lg border border-line-strong bg-surface px-2 py-1 font-mono text-sm text-ink"
+              className="w-auto bg-surface px-2 py-1 font-mono"
             >
               {PLAYBACK_SPEEDS.map((option) => (
                 <option key={option} value={option}>
                   {option}x
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <p className="text-sm text-muted" aria-live="polite">
             {(STEP_DURATION_MS / speed / 1000).toFixed(1)}s per step at{" "}

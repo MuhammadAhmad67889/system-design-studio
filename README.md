@@ -70,6 +70,71 @@ See `SPEC.md` for architecture, the ER diagram, component hierarchy
 and the simulation-engine design. `DEVELOPMENT_STATUS.md` tracks
 what is done, what is pending, test status and known bugs.
 
+## Deployment
+
+The live site is https://system-design-studio-five.vercel.app/
+(Vercel project `system-design-studio`, auto-deploys from `main`).
+A deploy is a separate, deliberate step: never push or deploy as a
+side effect of finishing a build phase.
+
+### Before deploying
+
+```bash
+pnpm typecheck && pnpm lint && pnpm test && pnpm build
+node scripts/verify-8-worker.mjs   # full regression + journey + a11y, on a prod build
+```
+
+All four must be green, and the verify script must report zero
+failures, before anything goes live.
+
+### Cache-free redeploy (the procedure that matters)
+
+Vercel reuses the previous build cache by default. On 2026-11-29 a
+cached redeploy served new HTML/JS with the OLD stylesheet (missing
+the `--diagram-fill-*` variables), so simulation nodes rendered as
+solid black rectangles on the live site. The fix was a redeploy
+with the cache off — so every deploy after a stylesheet or token
+change must use it:
+
+1. Vercel dashboard → the `system-design-studio` project →
+   Deployments.
+2. Open the latest deployment → ⋯ menu → **Redeploy**.
+3. **Uncheck "Use existing Build Cache"**, then Redeploy.
+4. Wait for the deployment to reach Ready.
+
+A plain git push also triggers a deploy, but when the change touches
+`app/globals.css` (tokens, diagram palette) or any lesson/diagram
+rendering, use the cache-free redeploy above instead of trusting the
+push-triggered build.
+
+### Served-stylesheet check (after every deploy)
+
+After the deployment is Ready, confirm the live site serves the
+current stylesheet — not a stale cached one. The dark-first tokens
+are `--bg: #14171c` and the `--diagram-fill-*` variables:
+
+```bash
+SITE=https://system-design-studio-five.vercel.app
+CSS=$(curl -s $SITE/ | grep -o '/_next/static/[^"]*\.css' | head -1)
+curl -s "$SITE$CSS" | grep -o -- '--bg:#[0-9a-f]*' | head -1
+# must print: --bg:#14171c
+curl -s "$SITE$CSS" | grep -o -- '--diagram-fill-[a-z-]*' | sort -u | wc -l
+# must print a count above 0 (17 fills as of the 2.0 upgrade)
+```
+
+If `--bg` is anything else, or the `--diagram-fill-*` count is 0,
+the live site is serving a stale stylesheet: run the cache-free
+redeploy above and check again. Do not tell anyone the deploy is
+done until this check passes.
+
+### 404 behaviour
+
+Unknown ids on `/learn`, `/cheatsheets`, `/case-studies`, `/labs`
+and `/interview-arena` return HTTP 404 with the branded not-found
+page. Note: the very first request to an unknown id right after a
+fresh build can return 200 while the not-found page is prerendered;
+repeat requests are 404 — always check twice.
+
 ## Notes
 
 - All lesson numbers, metrics and estimates are illustrative unless

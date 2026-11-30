@@ -11,6 +11,6 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    include: ['lib/**/*.test.ts', 'components/**/*.test.tsx', 'store/**/*.test.ts'],
+    include: ['lib/**/*.test.ts', 'components/**/*.test.tsx', 'store/**/*.test.ts', 'app/**/*.test.tsx'],
   },
 });

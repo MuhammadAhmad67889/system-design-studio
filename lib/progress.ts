@@ -58,8 +58,7 @@ export function prevStepIndex(current: number, stepCount: number): number {
  * Little's Law: average number of items in a system (L) equals the
  * average arrival rate (lambda, items/sec) times the average time an
  * item spends in the system (W, seconds). L = λW.
- */
-export function littlesLaw(arrivalRatePerSec: number, avgTimeSec: number): number {
+ */export function littlesLaw(arrivalRatePerSec: number, avgTimeSec: number): number {
   if (arrivalRatePerSec < 0 || avgTimeSec < 0) return 0;
   return arrivalRatePerSec * avgTimeSec;
 }
@@ -173,5 +172,75 @@ export function calculateCapacity(input: CapacityInputs): CapacityOutputs {
     utilizationPerServer,
     serversWithSpare,
     headroomWithSpare,
+  };
+}
+
+/** Learning streak: consecutive local calendar days with activity. */
+export interface StreakState {
+  current: number;
+  longest: number;
+  /** Local calendar date (YYYY-MM-DD) of the last active day, or null. */
+  lastActiveDate: string | null;
+}
+
+/**
+ * Local calendar date key (YYYY-MM-DD) for `d`, built from local
+ * year/month/day — never UTC, so the streak follows the learner's
+ * own calendar, not the server's.
+ */
+export function todayKey(d: Date = new Date()): string {
+  const year = d.getFullYear();
+  const month = String(d.getMonth() + 1).padStart(2, '0');
+  const day = String(d.getDate()).padStart(2, '0');
+  return `${year}-${month}-${day}`;
+}
+
+/** Parse a YYYY-MM-DD key into a local date, or null when it is not a real date. */
+function parseDateKey(key: string): Date | null {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  if (!match) return null;
+  const year = Number(match[1]);
+  const month = Number(match[2]);
+  const day = Number(match[3]);
+  const date = new Date(year, month - 1, day);
+  // The Date constructor rolls impossible dates forward (Feb 30
+  // becomes Mar 2), so check the parts round-trip before trusting it.
+  if (date.getFullYear() !== year || date.getMonth() !== month - 1 || date.getDate() !== day) {
+    return null;
+  }
+  return date;
+}
+
+/** True when `a` is the local calendar day before `b`. Both are YYYY-MM-DD keys. */
+export function isYesterday(a: string | null, b: string): boolean {
+  if (a === null) return false;
+  const bDate = parseDateKey(b);
+  if (bDate === null) return false;
+  bDate.setDate(bDate.getDate() - 1);
+  return todayKey(bDate) === a;
+}
+
+/**
+ * Streak after activity on `today`, from the stored streak.
+ * Same day: unchanged. Yesterday: current grows by one.
+ * Any longer gap (or no previous day): the streak restarts at 1.
+ * `longest` only ever grows, so it keeps the best run so far.
+ */
+export function streakAfter(
+  lastActiveDate: string | null,
+  current: number,
+  longest: number,
+  today: string,
+): StreakState {
+  if (lastActiveDate === today) {
+    return { current, longest, lastActiveDate };
+  }
+  const safeCurrent = Math.max(0, Math.floor(current));
+  const safeLongest = Math.max(0, Math.floor(longest));
+  const next = isYesterday(lastActiveDate, today) ? safeCurrent + 1 : 1;
+  return {
+    current: next,
+    longest: Math.max(safeLongest, next),
+    lastActiveDate: today,
   };
 }

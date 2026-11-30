@@ -1,21 +1,29 @@
 /*
  * PlaygroundDiagram draws the live system as an SVG diagram.
  *
- * It reuses the shared isometric node drawing from
- * `lib/iso-node-svg` (fills, icons, status colours, slab faces,
- * text wrap) instead of copying that renderer. DiagramCanvas was
- * not reused: its queue marks are a fixed 3-or-1 and it forces a
- * 600px minimum width, while this view needs queue marks that grow
- * with the measured queue depth and must shrink to a 390px phone.
+ * It reads one view model from the visualization adapter — the
+ * same view model feeds both renderers — and never reads engine
+ * state directly. The isometric view draws slab nodes; the flat
+ * view draws plain boxes. Both show the same nodes, edges, health,
+ * and blocked edges: a partitioned or failed link is drawn
+ * dashed in the danger colour with a "Blocked" label, and no
+ * particles flow along it.
  *
- * Node health comes from the model: the database node fails when
- * the model says it failed, servers go busy then degraded as
- * utilization and the error rate climb, and the queue node shows
- * more marks as its depth grows.
+ * Node health comes from the view model: a failed node shows its
+ * status, the queue node shows more marks as its depth grows.
+ * The diagram reuses the shared isometric node drawing from
+ * `lib/iso-node-svg` (fills, icons, status colours, slab faces,
+ * text wrap) instead of copying that renderer.
  */
 
-import { useEffect, useRef } from "react";
-import type { NodeStatus } from "@/lib/types";
+import { useEffect, useRef, useState } from "react";
+import {
+  focusViewBox,
+  viewBoxAttr,
+  ZOOM_STEP,
+  zoomViewBox,
+  type ViewBox,
+} from "@/lib/diagram-view";
 import {
   ISO_DIAGRAM_MUTED,
   ISO_DIAGRAM_TEXT,
@@ -25,14 +33,12 @@ import {
   KIND_ICON,
   STATUS_FILL,
   STATUS_LABEL,
+  edgeLabelLines,
   slabRightPoints,
   slabTopPoints,
   wrapText,
 } from "@/lib/iso-node-svg";
-import type {
-  PlaygroundMetrics,
-  PlaygroundState,
-} from "@/lib/playground";
+import type { DiagramViewModel, NodeView } from "@/lib/engine/adapter";
 import { EstimateLabel } from "@/components/ui/EstimateLabel";
 
 const NODE_WIDTH = 150;
@@ -40,6 +46,9 @@ const NODE_HEIGHT = 100;
 const SLAB_SHEAR = 12;
 const SLAB_DEPTH = 12;
 const BASE_PARTICLE_DURATION_S = 2.4;
+/** The viewBox the default six-node topology fits in. */
+const MIN_VIEW_WIDTH = 720;
+const MIN_VIEW_HEIGHT = 340;
 
 // Queue marks are display buckets over the measured depth: more
 // waiting requests means more marks. The exact depth is printed
@@ -53,46 +62,63 @@ function queueMarkCount(queueDepth: number): number {
   return 5;
 }
 
-function serverStatus(metrics: PlaygroundMetrics): NodeStatus {
-  if (metrics.utilization >= 0.95 || metrics.errorRate >= 0.1)
-    return "degraded";
-  if (metrics.utilization >= 0.7 || metrics.errorRate >= 0.02)
-    return "busy";
-  return "healthy";
-}
-
-interface DiagramNode {
-  id: string;
-  kind: "client" | "lb" | "queue" | "server" | "db" | "cache";
-  label: string;
-  sublabel: string;
-  x: number;
-  y: number;
-  status: NodeStatus;
-}
-
-interface DiagramEdge {
-  from: string;
-  to: string;
-  label: string;
-  active: boolean;
-  blocked: boolean;
-}
+type DiagramKind = "client" | "lb" | "queue" | "server" | "db" | "cache";
 
 interface PlaygroundDiagramProps {
-  modelState: PlaygroundState;
-  metrics: PlaygroundMetrics;
+  viewModel: DiagramViewModel;
   playing: boolean;
   speed: number;
 }
 
 export function PlaygroundDiagram({
-  modelState,
-  metrics,
+  viewModel,
   playing,
   speed,
 }: PlaygroundDiagramProps) {
   const svgRef = useRef<SVGSVGElement | null>(null);
+  const [view, setView] = useState<"iso" | "flat">("iso");
+  // The viewBox is the zoom: shrinking it zooms in, moving it
+  // pans. Fit shows the whole topology; Focus centres one node.
+  // The full view is the topology's own rectangle, so Fit is
+  // always the same rectangle the diagram started in.
+  const maxX = Math.max(...viewModel.nodes.map((node) => node.x + NODE_WIDTH), 0);
+  const maxY = Math.max(...viewModel.nodes.map((node) => node.y + NODE_HEIGHT), 0);
+  const viewWidth = Math.max(MIN_VIEW_WIDTH, maxX + 10);
+  const viewHeight = Math.max(MIN_VIEW_HEIGHT, maxY + 10);
+  const fullView: ViewBox = { x: 0, y: 0, w: viewWidth, h: viewHeight };
+  const [viewBox, setViewBox] = useState<ViewBox>(fullView);
+  const [focusNodeId, setFocusNodeId] = useState<string>(
+    viewModel.nodes[0]?.id ?? "",
+  );
+
+  const focusNode = (nodeId: string) => {
+    const node = viewModel.nodes.find((item) => item.id === nodeId);
+    if (!node) return;
+    setFocusNodeId(nodeId);
+    setViewBox((current) =>
+      focusViewBox(
+        current,
+        node.x + NODE_WIDTH / 2,
+        node.y + NODE_HEIGHT / 2,
+        300,
+        fullView,
+      ),
+    );
+  };
+
+  const zoomAtCentre = (factor: number) => {
+    setViewBox((current) =>
+      zoomViewBox(
+        current,
+        factor,
+        current.x + current.w / 2,
+        current.y + current.h / 2,
+        fullView,
+      ),
+    );
+  };
+
+  const zoomPercent = Math.round((fullView.w / viewBox.w) * 100);
 
   // SVG SMIL animation has no CSS play state, so pause it directly
   // when playback stops or the user prefers reduced motion.
@@ -113,125 +139,94 @@ export function PlaygroundDiagram({
     }
   }, [playing]);
 
-  const queueDepth = Math.round(modelState.queueDepth);
-  const serverStatusValue = serverStatus(metrics);
-  const dbStatus: NodeStatus = modelState.dbFailed ? "failed" : "healthy";
-  const queueStatus: NodeStatus =
-    queueDepth >= 200 ? "degraded" : queueDepth > 0 ? "busy" : "healthy";
-  const lbStatus: NodeStatus =
-    metrics.utilization >= 0.7 ? "busy" : "healthy";
-  const trafficFlowing = metrics.offeredRps > 0;
+  const queueDepth = Math.round(
+    viewModel.nodes.find((node) => node.type === "queue")?.queueDepth ?? 0,
+  );
+  const trafficFlowing = viewModel.nodes.some((node) => node.loadRps > 0);
 
-  const nodes: DiagramNode[] = [
-    {
-      id: "users",
-      kind: "client",
-      label: "Users",
-      sublabel: `${Math.round(metrics.offeredRps)} req/s offered`,
-      x: 10,
-      y: 30,
-      status: "healthy",
-    },
-    {
-      id: "lb",
-      kind: "lb",
-      label: "Load Balancer",
-      sublabel: "Spreads requests",
-      x: 190,
-      y: 30,
-      status: lbStatus,
-    },
-    {
-      id: "queue",
-      kind: "queue",
-      label: "Queue",
-      sublabel: `${queueDepth} waiting`,
-      x: 370,
-      y: 30,
-      status: queueStatus,
-    },
-    {
-      id: "servers",
-      kind: "server",
-      label: "App Servers",
-      sublabel: `${modelState.serverCount} servers · ${Math.round(metrics.utilization * 100)}% busy`,
-      x: 550,
-      y: 30,
-      status: serverStatusValue,
-    },
-    {
-      id: "db",
-      kind: "db",
-      label: "Database",
-      sublabel: `${Math.round(metrics.dbLoadRps)} req/s`,
-      x: 370,
-      y: 220,
-      status: dbStatus,
-    },
-    {
-      id: "cache",
-      kind: "cache",
-      label: "Cache",
-      sublabel: `${Math.round(metrics.cacheHitRate * 100)}% hit rate`,
-      x: 550,
-      y: 220,
-      status: "healthy",
-    },
-  ];
-
-  const edges: DiagramEdge[] = [
-    {
-      from: "users",
-      to: "lb",
-      label: "requests",
-      active: trafficFlowing,
-      blocked: false,
-    },
-    {
-      from: "lb",
-      to: "queue",
-      label: "queued",
-      active: trafficFlowing,
-      blocked: false,
-    },
-    {
-      from: "queue",
-      to: "servers",
-      label: "served",
-      active: trafficFlowing,
-      blocked: false,
-    },
-    {
-      from: "servers",
-      to: "db",
-      label: "reads / writes",
-      active: trafficFlowing && !modelState.dbFailed,
-      blocked: modelState.dbFailed,
-    },
-    {
-      from: "servers",
-      to: "cache",
-      label: "cache reads",
-      active: trafficFlowing && metrics.cacheHitRate > 0,
-      blocked: false,
-    },
-  ];
-
-  const nodesById = new Map(nodes.map((node) => [node.id, node]));
+  const nodesById = new Map(viewModel.nodes.map((node) => [node.id, node]));
   const safeSpeed = speed > 0 ? speed : 1;
   const particleDuration = BASE_PARTICLE_DURATION_S / safeSpeed;
-  const caption =
-    modelState.dbFailed
-      ? "Live view of the simulated system. The database is down, so requests that need it fail."
-      : "Live view of the simulated system. Requests flow from users through the load balancer and queue to the servers, which read the cache and the database.";
+  const caption = viewModel.dbFailed
+    ? "Live view of the simulated system. The database is down, so requests that need it fail."
+    : "Live view of the simulated system. Requests flow from users through the load balancer and queue to the servers, which read the cache and the database.";
 
   return (
     <figure className="w-full">
+      <div className="mb-2 flex flex-wrap items-center gap-2">
+        <span className="font-display text-xs font-bold">Diagram view</span>
+        <button
+          type="button"
+          onClick={() => setView("iso")}
+          aria-pressed={view === "iso"}
+          className={`rounded-md border px-2 py-1 text-sm ${view === "iso" ? "border-line bg-raised font-bold" : "border-line text-muted"}`}
+        >
+          Isometric
+        </button>
+        <button
+          type="button"
+          onClick={() => setView("flat")}
+          aria-pressed={view === "flat"}
+          className={`rounded-md border px-2 py-1 text-sm ${view === "flat" ? "border-line bg-raised font-bold" : "border-line text-muted"}`}
+        >
+          Flat (2D)
+        </button>
+        <span className="mx-1 hidden h-4 w-px bg-[var(--line)] sm:block" aria-hidden />
+        <button
+          type="button"
+          onClick={() => zoomAtCentre(1 / ZOOM_STEP)}
+          aria-label="Zoom out"
+          className="rounded-md border border-line px-2 py-1 text-sm"
+        >
+          −
+        </button>
+        <span className="min-w-12 text-center font-mono text-sm" aria-live="polite">
+          {zoomPercent}%
+        </span>
+        <button
+          type="button"
+          onClick={() => zoomAtCentre(ZOOM_STEP)}
+          aria-label="Zoom in"
+          className="rounded-md border border-line px-2 py-1 text-sm"
+        >
+          +
+        </button>
+        <button
+          type="button"
+          onClick={() => setViewBox(fullView)}
+          className="rounded-md border border-line px-2 py-1 text-sm"
+        >
+          Fit to view
+        </button>
+        <label className="flex items-center gap-1 text-sm" htmlFor="diagram-focus-node">
+          Focus
+          <select
+            id="diagram-focus-node"
+            value={focusNodeId}
+            onChange={(event) => setFocusNodeId(event.target.value)}
+            className="rounded-md border border-line bg-surface px-1 py-1 text-sm"
+          >
+            {viewModel.nodes.map((node) => (
+              <option key={node.id} value={node.id}>
+                {node.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button
+          type="button"
+          onClick={() => focusNode(focusNodeId)}
+          className="rounded-md border border-line px-2 py-1 text-sm"
+        >
+          Focus node
+        </button>
+      </div>
       <svg
         ref={svgRef}
-        viewBox="0 0 720 340"
+        viewBox={viewBoxAttr(viewBox)}
         role="img"
         aria-label={caption}
+        data-testid="playground-diagram"
         className="block h-auto w-full rounded-lg border border-line bg-raised"
       >
         <defs>
@@ -246,40 +241,47 @@ export function PlaygroundDiagram({
           >
             <path d="M 0 0 L 10 5 L 0 10 z" fill={ISO_INK} />
           </marker>
+          <marker
+            id="playground-arrow-blocked"
+            viewBox="0 0 10 10"
+            refX="9"
+            refY="5"
+            markerWidth="7"
+            markerHeight="7"
+            orient="auto-start-reverse"
+          >
+            <path d="M 0 0 L 10 5 L 0 10 z" fill="var(--danger)" />
+          </marker>
         </defs>
 
-        {edges.map((edge) => {
+        {viewModel.edges.map((edge) => {
           const from = nodesById.get(edge.from);
           const to = nodesById.get(edge.to);
           if (!from || !to) return null;
-          const fromCenter = {
-            x: from.x + NODE_WIDTH / 2,
-            y: from.y + NODE_HEIGHT / 2,
-          };
-          const toCenter = {
-            x: to.x + NODE_WIDTH / 2,
-            y: to.y + NODE_HEIGHT / 2,
-          };
-          // Start and end the line at the box boundary, not the
-          // centre, so it never hides under a box.
-          const start = boundaryPoint(from, to);
-          const end = boundaryPoint(to, from);
-          const midX = (start.x + end.x) / 2;
-          const midY = (start.y + end.y) / 2 - 6;
+          const { start, end, fromCenter, toCenter } = edgeGeometry(from, to);
+          const active = trafficFlowing && !edge.blocked;
           return (
-            <g key={`${edge.from}->${edge.to}`} opacity={edge.blocked ? 0.35 : undefined}>
+            <g
+              key={`${edge.from}->${edge.to}`}
+              opacity={edge.blocked ? 0.9 : undefined}
+              data-testid={edge.blocked ? "blocked-edge" : undefined}
+            >
               <line
                 x1={start.x}
                 y1={start.y}
                 x2={end.x}
                 y2={end.y}
-                stroke={ISO_INK}
-                strokeWidth={edge.active ? 2 : 1.5}
-                strokeDasharray={edge.blocked ? "4 4" : undefined}
-                markerEnd="url(#playground-arrow)"
-                className={edge.active && !edge.blocked ? "sim-flow-line" : undefined}
+                stroke={edge.blocked ? "var(--danger)" : ISO_INK}
+                strokeWidth={edge.blocked ? 2 : active ? 2 : 1.5}
+                strokeDasharray={edge.blocked ? "6 4" : undefined}
+                markerEnd={
+                  edge.blocked
+                    ? "url(#playground-arrow-blocked)"
+                    : "url(#playground-arrow)"
+                }
+                className={active ? "sim-flow-line" : undefined}
               />
-              {edge.active && !edge.blocked ? (
+              {active ? (
                 <circle r="5" fill="var(--amber)" data-testid="playground-particle">
                   <animateMotion
                     dur={`${particleDuration}s`}
@@ -288,32 +290,18 @@ export function PlaygroundDiagram({
                   />
                 </circle>
               ) : null}
-              {edge.label ? (
-                <text
-                  x={midX}
-                  y={midY}
-                  textAnchor="middle"
-                  fontSize="11"
-                  fill={ISO_MUTED}
-                  stroke="var(--surface)"
-                  strokeWidth="4"
-                  paintOrder="stroke"
-                  strokeLinejoin="round"
-                >
-                  {edge.label}
-                </text>
-              ) : null}
             </g>
           );
         })}
 
-        {nodes.map((node) => {
-          const Icon = KIND_ICON[node.kind];
+        {viewModel.nodes.map((node) => {
+          const kind = node.type as DiagramKind;
+          const Icon = KIND_ICON[kind];
           const status = node.status;
           const showStatusText = status === "failed" || status === "degraded";
           const showHealthRing = status === "failed" || status === "degraded";
           const markCount =
-            node.kind === "queue" ? queueMarkCount(queueDepth) : 0;
+            node.type === "queue" ? queueMarkCount(queueDepth) : 0;
           const markHeight = 5;
           const markGap = 2;
           const marksTop =
@@ -327,27 +315,36 @@ export function PlaygroundDiagram({
           const textTop = 30 + (70 - blockHeight) / 2;
           const centerX = node.x + NODE_WIDTH / 2;
           return (
-            <g key={node.id}>
+            <g
+              key={node.id}
+              onClick={() => focusNode(node.id)}
+              style={{ cursor: "pointer" }}
+              data-testid={`diagram-node-${node.id}`}
+            >
               <rect
                 x={node.x}
                 y={node.y}
                 width={NODE_WIDTH}
                 height={NODE_HEIGHT}
                 rx="10"
-                fill={KIND_FILL[node.kind]}
+                fill={KIND_FILL[kind]}
                 stroke={ISO_INK}
                 strokeWidth={status === "failed" ? 3 : 1.5}
               />
-              <polygon
-                points={slabTopPoints(node.x, node.y, NODE_WIDTH, SLAB_SHEAR, SLAB_DEPTH)}
-                fill="#ffffff"
-                fillOpacity="0.25"
-              />
-              <polygon
-                points={slabRightPoints(node.x, node.y, NODE_WIDTH, NODE_HEIGHT, SLAB_SHEAR, SLAB_DEPTH)}
-                fill="#000000"
-                fillOpacity="0.18"
-              />
+              {view === "iso" ? (
+                <>
+                  <polygon
+                    points={slabTopPoints(node.x, node.y, NODE_WIDTH, SLAB_SHEAR, SLAB_DEPTH)}
+                    fill="#ffffff"
+                    fillOpacity="0.25"
+                  />
+                  <polygon
+                    points={slabRightPoints(node.x, node.y, NODE_WIDTH, NODE_HEIGHT, SLAB_SHEAR, SLAB_DEPTH)}
+                    fill="#000000"
+                    fillOpacity="0.18"
+                  />
+                </>
+              ) : null}
               <g transform={`translate(${node.x + 9} ${node.y + 9})`}>
                 <Icon size={16} color={ISO_DIAGRAM_TEXT} aria-hidden="true" />
               </g>
@@ -377,9 +374,16 @@ export function PlaygroundDiagram({
                   {line}
                 </text>
               ))}
+              {/*
+                The status dot, ring and text sit low and left of
+                the top-right corner on purpose: the isometric
+                slab's top face is a 12px strip across the top of
+                the box, and at the old position (dot at 139,17)
+                the pulse ring crossed its diagonal edge.
+              */}
               <circle
-                cx={node.x + 139}
-                cy={node.y + 17}
+                cx={node.x + 136}
+                cy={node.y + 22}
                 r="4.5"
                 fill={STATUS_FILL[status]}
                 stroke={ISO_DIAGRAM_TEXT}
@@ -387,8 +391,8 @@ export function PlaygroundDiagram({
               />
               {showHealthRing ? (
                 <circle
-                  cx={node.x + 139}
-                  cy={node.y + 17}
+                  cx={node.x + 136}
+                  cy={node.y + 22}
                   r="9"
                   fill="none"
                   stroke={STATUS_FILL[status]}
@@ -398,8 +402,8 @@ export function PlaygroundDiagram({
               ) : null}
               {showStatusText ? (
                 <text
-                  x={node.x + 129}
-                  y={node.y + 20}
+                  x={node.x + 124}
+                  y={node.y + 25}
                   textAnchor="end"
                   fontSize="9"
                   fontWeight="700"
@@ -424,6 +428,57 @@ export function PlaygroundDiagram({
             </g>
           );
         })}
+
+        {/* Edge labels paint last, above the nodes: the short
+            edges between neighbouring boxes leave no room beside
+            them, so a label painted under a node would be cut off.
+            The halo behind each label keeps it readable over a box. */}
+        {viewModel.edges.map((edge) => {
+          const from = nodesById.get(edge.from);
+          const to = nodesById.get(edge.to);
+          if (!from || !to) return null;
+          const { start, end } = edgeGeometry(from, to);
+          const midX = (start.x + end.x) / 2;
+          const midY = (start.y + end.y) / 2 - 6;
+          const gap = Math.hypot(end.x - start.x, end.y - start.y);
+          const lines = edge.label ? edgeLabelLines(edge.label, gap) : [];
+          return (
+            <g key={`label-${edge.from}->${edge.to}`}>
+              {lines.map((line, i) => (
+                <text
+                  key={`line-${i}`}
+                  x={midX}
+                  y={midY + i * 14}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fill={ISO_MUTED}
+                  stroke="var(--surface)"
+                  strokeWidth="4"
+                  paintOrder="stroke"
+                  strokeLinejoin="round"
+                >
+                  {line}
+                </text>
+              ))}
+              {edge.blocked ? (
+                <text
+                  x={midX}
+                  y={midY + lines.length * 14 + 8}
+                  textAnchor="middle"
+                  fontSize="11"
+                  fontWeight="700"
+                  fill="var(--danger)"
+                  stroke="var(--surface)"
+                  strokeWidth="4"
+                  paintOrder="stroke"
+                  strokeLinejoin="round"
+                >
+                  Blocked
+                </text>
+              ) : null}
+            </g>
+          );
+        })}
       </svg>
       <figcaption className="mt-2 text-sm text-muted">{caption}</figcaption>
       <EstimateLabel className="mt-1" />
@@ -432,12 +487,42 @@ export function PlaygroundDiagram({
 }
 
 /**
+ * Geometry of one edge: where the line starts and ends (at the
+ * box boundaries, not the centres, so it never hides under a
+ * box) and the centres the particles travel between.
+ */
+function edgeGeometry(
+  from: NodeView,
+  to: NodeView,
+): {
+  start: { x: number; y: number };
+  end: { x: number; y: number };
+  fromCenter: { x: number; y: number };
+  toCenter: { x: number; y: number };
+} {
+  const fromCenter = {
+    x: from.x + NODE_WIDTH / 2,
+    y: from.y + NODE_HEIGHT / 2,
+  };
+  const toCenter = {
+    x: to.x + NODE_WIDTH / 2,
+    y: to.y + NODE_HEIGHT / 2,
+  };
+  return {
+    start: boundaryPoint(from, to),
+    end: boundaryPoint(to, from),
+    fromCenter,
+    toCenter,
+  };
+}
+
+/**
  * Point where a line leaving `from` towards `to` crosses the edge
  * of the `from` box, so the line starts at the box boundary.
  */
 function boundaryPoint(
-  from: DiagramNode,
-  to: DiagramNode,
+  from: NodeView,
+  to: NodeView,
 ): { x: number; y: number } {
   const fromCenter = {
     x: from.x + NODE_WIDTH / 2,

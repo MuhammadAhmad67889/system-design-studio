@@ -2,7 +2,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import { act, cleanup, renderHook } from "@testing-library/react";
 import { ReactFlowProvider } from "@xyflow/react";
 import { Zap } from "lucide-react";
-import type { PaletteItem } from "@/components/lab/LabPalette";
+import type { PaletteItem } from "@/lib/palette-data";
 import type { ReactNode } from "react";
 import { useLabFlow } from "@/components/lab/useLabFlow";
 import type { LabFlowEdge, LabFlowNode } from "@/lib/lab-flow";
@@ -58,7 +58,7 @@ const cacheItem: PaletteItem = {
   kind: "cache",
   label: "Cache / Redis",
   description: "In-memory store for hot data.",
-  capacity: "8 GB",
+  capacity: { value: 8, unit: "GB" },
   icon: Zap,
 };
 
@@ -85,6 +85,31 @@ describe("useLabFlow", () => {
       result.current.redo();
     });
     expect(result.current.nodes).toHaveLength(6);
+  });
+
+  it("adds a node at a free spot, never on top of an existing node", () => {
+    const { result } = renderFlow();
+    act(() => {
+      result.current.addNode(cacheItem);
+    });
+    const added = result.current.nodes[result.current.nodes.length - 1];
+    const overlaps = (a: { x: number; y: number }, b: { x: number; y: number }) =>
+      a.x < b.x + 180 && b.x < a.x + 180 && a.y < b.y + 70 && b.y < a.y + 70;
+    for (const node of result.current.nodes.slice(0, -1)) {
+      expect(overlaps(added.position, node.position)).toBe(false);
+    }
+  });
+
+  it("exposes separate refs for the start view and the fit-all action", () => {
+    const { result } = renderFlow();
+    // The start view (zoom-1 on narrow canvases) and the toolbar
+    // Fit view (whole graph) are different actions now, so the
+    // canvas wires two refs, not one.
+    expect(typeof result.current.fitViewRef.current).toBe("function");
+    expect(typeof result.current.fitAllRef.current).toBe("function");
+    expect(result.current.fitAllRef).not.toBe(result.current.fitViewRef);
+    expect(typeof result.current.fitAll).toBe("function");
+    expect(typeof result.current.refit).toBe("function");
   });
 
   it("seeds the id counter from a loaded flow", () => {
@@ -344,5 +369,85 @@ describe("useLabFlow", () => {
       result.current.toggleView();
     });
     expect(result.current.view).toBe("2d");
+  });
+});
+
+describe("resource caps in useLabFlow", () => {
+  it("refuses a node past the cap, with a plain message, and adds nothing", () => {
+    const full = Array.from({ length: 200 }, (_, i) => ({
+      id: `node-${i}`,
+      type: "lab" as const,
+      position: { x: i, y: 0 },
+      data: { label: `Node ${i}`, kind: "server" as const, status: "healthy" as const },
+    }));
+    const { result } = renderHook(
+      () => useLabFlow({ initialNodes: full, initialEdges: [] }),
+      { wrapper },
+    );
+    let added = true;
+    act(() => {
+      added = result.current.addNode(cacheItem);
+    });
+    expect(added).toBe(false);
+    expect(result.current.nodes).toHaveLength(200);
+    expect(result.current.capMessage).toContain("200");
+    expect(result.current.capMessage).toContain("Remove a node");
+  });
+
+  it("refuses a connection past the edge cap", () => {
+    const nodes = [
+      {
+        id: "a",
+        type: "lab" as const,
+        position: { x: 0, y: 0 },
+        data: { label: "A", kind: "server" as const, status: "healthy" as const },
+      },
+      {
+        id: "b",
+        type: "lab" as const,
+        position: { x: 100, y: 0 },
+        data: { label: "B", kind: "server" as const, status: "healthy" as const },
+      },
+    ];
+    // 400 distinct edges between 201 nodes: each node connects
+    // forward to the next and back, so every pair is unique.
+    const many = Array.from({ length: 201 }, (_, i) => ({
+      id: `node-${i}`,
+      type: "lab" as const,
+      position: { x: i, y: 0 },
+      data: { label: `Node ${i}`, kind: "server" as const, status: "healthy" as const },
+    }));
+    const edges: LabFlowEdge[] = [];
+    for (let i = 0; i < 200; i++) {
+      edges.push({
+        id: `e-${i}-a`,
+        source: `node-${i}`,
+        target: `node-${(i + 1) % 201}`,
+        data: { kind: "request" as const },
+      });
+      edges.push({
+        id: `e-${i}-b`,
+        source: `node-${(i + 1) % 201}`,
+        target: `node-${i}`,
+        data: { kind: "request" as const },
+      });
+    }
+    expect(edges).toHaveLength(400);
+    const { result } = renderHook(
+      () => useLabFlow({ initialNodes: [...nodes, ...many], initialEdges: edges }),
+      { wrapper },
+    );
+    let connected = true;
+    act(() => {
+      connected = result.current.onConnect({
+        source: "a",
+        target: "b",
+        sourceHandle: null,
+        targetHandle: null,
+      });
+    });
+    expect(connected).toBe(false);
+    expect(result.current.edges).toHaveLength(400);
+    expect(result.current.capMessage).toContain("400");
   });
 });

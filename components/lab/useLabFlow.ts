@@ -32,7 +32,7 @@ import {
   type OnSelectionChangeFunc,
 } from "@xyflow/react";
 import type { EdgeKind, LabNodeData, NodeStatus } from "@/lib/types";
-import { layoutLabNodes } from "@/lib/lab-layout";
+import { findFreeSpot, layoutLabNodes } from "@/lib/lab-layout";
 import {
   DEFAULT_EDGE_OPTIONS,
   HISTORY_LIMIT,
@@ -50,7 +50,13 @@ import {
   type LabScenario,
   type LabTrafficRate,
 } from "@/lib/lab-flow";
-import type { PaletteItem } from "./LabPalette";
+import {
+  edgeCapMessage,
+  nodeCapMessage,
+  wouldExceedEdgeCap,
+  wouldExceedNodeCap,
+} from "@/lib/lab-caps";
+import type { PaletteItem } from "@/lib/palette-data";
 
 export type { LabLogEntry, LabScenario, LabTrafficRate };
 export { RATE_DURATIONS };
@@ -75,6 +81,9 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
   );
 
   const [playing, setPlaying] = useState(false);
+  // Plain message shown when a resource cap refuses an add or a
+  // connection. Cleared by the next successful add or connection.
+  const [capMessage, setCapMessage] = useState("");
   // The canvas starts in the isometric view, matching the lessons.
   const [view, setView] = useState<"2d" | "iso">("iso");
   const [trafficRate, setTrafficRate] = useState<LabTrafficRate>("Normal");
@@ -86,6 +95,9 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
   // The canvas wires this up in onInit; calling it refits the
   // viewport from the current nodes (zoom-1 on phones, fit on wide).
   const fitViewRef = useRef<() => void>(() => {});
+  // The toolbar Fit view button wires up here: it always fits the
+  // whole graph, never the narrow start view (see LabCanvas).
+  const fitAllRef = useRef<() => void>(() => {});
   // Seeded from the nodes on the canvas, so a loaded project that
   // already holds node-105 never collides with the next added node.
   const idCounter = useRef(seedIdCounter(initialNodes));
@@ -177,7 +189,13 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
       // Self-loops and duplicate parallel edges are ignored before
       // any history is pushed: an invalid connection changes nothing.
       if (!isValidConnection(connection.source, connection.target, edges)) {
-        return;
+        return false;
+      }
+      // The edge cap is enforced the same way: a refused connection
+      // changes nothing, and the caller shows the plain message.
+      if (wouldExceedEdgeCap(edges.length)) {
+        setCapMessage(edgeCapMessage(edges.length));
+        return false;
       }
       pushHistory();
       setEdges((current) =>
@@ -191,6 +209,8 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
           current,
         ),
       );
+      setCapMessage("");
+      return true;
     },
     [pushHistory, setEdges, edges],
   );
@@ -253,16 +273,20 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
   }
 
   function addNode(item: PaletteItem, position?: { x: number; y: number }) {
+    // The node cap is enforced here, before any history is pushed:
+    // a refused add changes nothing on the canvas.
+    if (wouldExceedNodeCap(nodes.length)) {
+      setCapMessage(nodeCapMessage(nodes.length));
+      return false;
+    }
     pushHistory();
     const { id, counter } = nextNodeId(
       idCounter.current,
       nodes.map((node) => node.id),
     );
     idCounter.current = counter;
-    const spot = position ?? {
-      x: 120 + (nodes.length % 4) * 60,
-      y: 120 + Math.floor(nodes.length / 4) * 60,
-    };
+    const spot =
+      position ?? findFreeSpot(nodes.map((node) => node.position));
     const node: LabFlowNode = {
       id,
       type: "lab",
@@ -278,6 +302,8 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
     setNodes((current) => [...current, node]);
     setSelectedNodeIdState(id);
     setSelectedEdgeIdState(null);
+    setCapMessage("");
+    return true;
   }
 
   function updateNode(id: string, patch: Partial<LabNodeData>) {
@@ -343,6 +369,13 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
   const refit = useCallback(() => {
     requestAnimationFrame(() => {
       fitViewRef.current();
+    });
+  }, []);
+
+  /** Fit the whole graph, after paint — the toolbar Fit view action. */
+  const fitAll = useCallback(() => {
+    requestAnimationFrame(() => {
+      fitAllRef.current();
     });
   }, []);
 
@@ -508,7 +541,9 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
     handleNodeDragStart,
     handleNodeDragStop,
     fitViewRef,
+    fitAllRef,
     refit,
+    fitAll,
     playing,
     togglePlaying,
     trafficRate,
@@ -519,6 +554,7 @@ export function useLabFlow({ initialNodes, initialEdges }: UseLabFlowOptions) {
     logEvent,
     failedNodeId,
     blockedEdgeIds,
+    capMessage,
   };
 }
 

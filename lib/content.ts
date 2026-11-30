@@ -7,6 +7,7 @@
 
 import { chapters as catalogChapters, TOTAL_LESSONS } from '@/data/curriculum';
 import { fullLessons } from '@/data/lessons-full';
+import { lessonExtras } from '@/data/lesson-extras';
 import { cheatsheets } from '@/data/cheatsheets';
 import { caseStudies } from '@/data/case-studies';
 import { allLabs } from '@/data/labs';
@@ -17,14 +18,19 @@ export { TOTAL_LESSONS };
 export { cheatsheets, caseStudies, quizQuestions };
 
 /*
- * Chapters with the fully-written lessons merged over the catalog.
- * The catalog marks every lesson comingSoon; the merge clears that
- * flag for finished lessons, so sidebars and dashboards never label
- * a finished lesson "Coming soon". All 40 lessons are complete.
+ * Chapters with the fully-written lessons merged over the catalog,
+ * then the Phase 6 extras merged over those. The catalog marks every
+ * lesson comingSoon; the merge clears that flag for finished lessons,
+ * so sidebars and dashboards never label a finished lesson "Coming
+ * soon". All 40 lessons are complete. The extras only add optional
+ * fields; a lesson without an entry is unchanged.
  */
 export const chapters: Chapter[] = catalogChapters.map((chapter) => ({
   ...chapter,
-  lessons: chapter.lessons.map((lesson) => fullLessons[lesson.id] ?? lesson),
+  lessons: chapter.lessons.map((lesson) => ({
+    ...(fullLessons[lesson.id] ?? lesson),
+    ...(lessonExtras[lesson.id] ?? {}),
+  })),
 }));
 
 /** All lessons, with the fully-written lessons merged over the catalog. */
@@ -70,13 +76,28 @@ export function buildSearchIndex(): SearchEntry[] {
     const formulaText = (lesson.formulas ?? [])
       .map((formula) => `${formula.name} ${formula.expression} ${formula.note}`)
       .join(' ');
+    // Phase 6 extras: the new teaching text is searchable too, so a
+    // term from a knowledge check or an exercise finds its lesson.
+    const extrasText = [
+      lesson.simpleExplanation ?? '',
+      lesson.technicalExplanation ?? '',
+      (lesson.advantages ?? []).join(' '),
+      (lesson.disadvantages ?? []).join(' '),
+      (lesson.commonMistakes ?? []).join(' '),
+      lesson.knowledgeCheck
+        ? `${lesson.knowledgeCheck.question} ${lesson.knowledgeCheck.options.join(' ')} ${lesson.knowledgeCheck.explanation}`
+        : '',
+      lesson.practicalExercise
+        ? `${lesson.practicalExercise.title} ${lesson.practicalExercise.task} ${lesson.practicalExercise.steps.join(' ')} ${lesson.practicalExercise.successCriteria}`
+        : '',
+    ].join(' ');
     entries.push({
       kind: 'lesson',
       id: lesson.id,
       title: `Lesson ${lesson.number}: ${lesson.title}`,
       subtitle: lesson.intro,
       href: `/learn/${lesson.id}`,
-      keywords: `${lesson.title} ${lesson.intro} ${lesson.objectives.join(' ')} ${stepText} ${formulaText} ${lesson.summary}`.toLowerCase(),
+      keywords: `${lesson.title} ${lesson.intro} ${lesson.objectives.join(' ')} ${stepText} ${formulaText} ${extrasText} ${lesson.summary}`.toLowerCase(),
     });
   }
   for (const sheet of cheatsheets) {
@@ -106,6 +127,20 @@ export function buildSearchIndex(): SearchEntry[] {
       study.architecture.join(' '),
       study.tradeoffs.map((tradeoff) => `${tradeoff.choice} ${tradeoff.pro} ${tradeoff.con}`).join(' '),
       study.bottlenecks.join(' '),
+      // Phase 6 sections: non-functional requirements, failure
+      // scenarios, scaling strategies, and cost drivers.
+      study.nonFunctionalRequirements
+        .map((group) => `${group.category} ${group.items.join(' ')}`)
+        .join(' '),
+      study.failureScenarios
+        .map((row) => `${row.scenario} ${row.impact} ${row.mitigation}`)
+        .join(' '),
+      study.scalingStrategies
+        .map((row) => `${row.trigger} ${row.approach}`)
+        .join(' '),
+      study.costConsiderations
+        .map((row) => `${row.driver} ${row.tradeoff}`)
+        .join(' '),
     ].join(' ');
     entries.push({
       kind: 'case-study',
@@ -146,6 +181,23 @@ export function buildSearchIndex(): SearchEntry[] {
   return entries;
 }
 
+/*
+ * The index is built once from the static content files and reused:
+ * rebuilding it on every keystroke meant every search paid the full
+ * cost of joining all lesson, lab, quiz and case-study text. The
+ * content modules never change at runtime, so one cached copy is
+ * safe; buildSearchIndex stays exported for tests that count the
+ * index itself.
+ */
+let cachedSearchIndex: SearchEntry[] | null = null;
+
+export function getSearchIndex(): SearchEntry[] {
+  if (cachedSearchIndex === null) {
+    cachedSearchIndex = buildSearchIndex();
+  }
+  return cachedSearchIndex;
+}
+
 /** Rank for one entry against the query words: title matches first, then subtitle, then body keywords. */
 function matchRank(entry: SearchEntry, words: string[]): number | null {
   const title = entry.title.toLowerCase();
@@ -165,7 +217,7 @@ export function searchEntries(query: string): SearchEntry[] {
   const q = query.trim().toLowerCase();
   if (q.length < 2) return [];
   const words = q.split(/\s+/);
-  const ranked = buildSearchIndex()
+  const ranked = getSearchIndex()
     .map((entry) => ({ entry, rank: matchRank(entry, words) }))
     .filter((hit): hit is { entry: SearchEntry; rank: number } => hit.rank !== null);
   // Array sort is stable, so entries keep index order inside each rank.

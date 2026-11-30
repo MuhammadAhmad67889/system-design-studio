@@ -8,6 +8,7 @@
  */
 
 import type { CaseStudy, DiagramConfig } from '@/lib/types';
+import { newCaseStudies, newCaseStudyDiagrams } from '@/data/case-studies-new';
 
 export const caseStudies: CaseStudy[] = [
   {
@@ -125,6 +126,26 @@ export const caseStudies: CaseStudy[] = [
       'The counter service for code generation: every new URL needs a unique number, so the counter must be fast and highly available.',
       'The click-counting pipeline: counting every redirect synchronously would turn a read-heavy system into a write-heavy one.',
       'Cache invalidation on delete and expiry: a stale cache entry can keep serving a link the owner already removed.',
+    ],
+    nonFunctionalRequirements: [
+      { category: 'Performance', items: ['A redirect completes in well under 100 ms from the cache', 'Shortening a URL completes in under a second'] },
+      { category: 'Availability', items: ['Redirects keep working when the click-counting pipeline lags', 'The service stays up when one app server fails'] },
+      { category: 'Correctness', items: ['Two different URLs never share a short code', 'A deleted link stops redirecting once its cache entry is gone'] },
+    ],
+    failureScenarios: [
+      { scenario: 'The counter service is down', impact: 'No new short links can be created, since codes need unique numbers.', mitigation: 'Redirects keep working from the cache and database; creation waits in a queue and resumes when the counter returns.' },
+      { scenario: 'The cache fails', impact: 'Every redirect reaches the database, and the read load jumps a hundredfold.', mitigation: 'Reads fall back to the database with a short rebuild window, and the cache warms from the hottest links first.' },
+      { scenario: 'A link goes viral', impact: 'One short code receives a flood of redirects.', mitigation: 'The cache absorbs the flood, since the hot link lives in memory and the database sees only misses.' },
+    ],
+    scalingStrategies: [
+      { trigger: 'Redirects double', approach: 'Add cache capacity, since the redirect path is a cache lookup; the database load barely moves.' },
+      { trigger: 'New links double', approach: 'Add counter capacity and app servers; creation is a small share of the traffic, so it scales cheaply.' },
+      { trigger: 'Click analytics grow', approach: 'Add queue consumers, since counting is asynchronous and can lag behind the redirect.' },
+    ],
+    costConsiderations: [
+      { driver: 'Cache', tradeoff: 'A larger cache holds more hot links and protects the database, but every cached link costs memory whether it is clicked or not.' },
+      { driver: 'Storage', tradeoff: 'Keeping every link forever costs storage every day; deleting expired links saves storage but loses their history.' },
+      { driver: 'Click counting', tradeoff: 'Counting every click costs queue and storage work that grows with reads; sampling clicks would cost less but lose accuracy.' },
     ],
   },
   {
@@ -249,7 +270,28 @@ export const caseStudies: CaseStudy[] = [
       'Gateway failure: a million open connections must reconnect elsewhere when a gateway goes down.',
       'Hot conversations: one very active conversation concentrates writes on one partition.',
     ],
+    nonFunctionalRequirements: [
+      { category: 'Latency', items: ['A message reaches an online recipient in well under a second', 'History pages load in order without gaps'] },
+      { category: 'Reliability', items: ['No message is lost, even when the recipient is offline', 'A message is never delivered twice'] },
+      { category: 'Availability', items: ['Sending keeps working when presence is down', 'Reading history keeps working when fan-out lags'] },
+    ],
+    failureScenarios: [
+      { scenario: 'A gateway fails', impact: 'A million open connections drop at once.', mitigation: 'Users reconnect to another gateway, and missed messages arrive from the stored history by sequence number.' },
+      { scenario: 'The message store is slow', impact: 'Store-then-forward makes every send wait on the write.', mitigation: 'Sends queue up behind the write instead of being dropped, and delivery catches up when the store recovers.' },
+      { scenario: 'A group suddenly grows to 100,000 members', impact: 'Fan-out for each message grows a hundredfold.', mitigation: 'Chunked fan-out by workers absorbs the growth, so the sender\u2019s gateway never sees the full load.' },
+    ],
+    scalingStrategies: [
+      { trigger: 'Messages per day double', approach: 'Add gateway and worker capacity; conversations are independent, so the work splits by conversation.' },
+      { trigger: 'Concurrent connections double', approach: 'Add gateways and shard connection state, so no gateway tracks everyone.' },
+      { trigger: 'History storage doubles', approach: 'Partition history by conversation and archive old conversations to colder storage.' },
+    ],
+    costConsiderations: [
+      { driver: 'Connections', tradeoff: 'Holding a socket per user costs memory on the gateways; the alternative, polling, would cost far more requests.' },
+      { driver: 'History storage', tradeoff: 'Keeping full history forever costs storage every day; trimming old history saves storage but loses the record.' },
+      { driver: 'Fan-out work', tradeoff: 'Delivering one message to 100,000 members costs far more than delivering it once; chunking spreads the work but does not remove it.' },
+    ],
   },
+  ...newCaseStudies,
 ];
 
 /*
@@ -260,6 +302,7 @@ export const caseStudies: CaseStudy[] = [
  * exercise assumptions, not measurements.
  */
 export const caseStudyDiagrams: Record<string, DiagramConfig> = {
+  ...newCaseStudyDiagrams,
   'url-shortener': {
     nodes: [
       { id: 'user', kind: 'user', label: 'Users', x: 20, y: 150, status: 'healthy' },

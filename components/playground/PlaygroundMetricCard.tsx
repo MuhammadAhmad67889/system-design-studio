@@ -1,10 +1,8 @@
 /*
  * One Playground metric: the shared MetricCard for the number,
  * a sparkline of its recent history, and the estimate label.
- * The value, tone and sparkline series all come from the caller,
- * which reads them from `deriveMetrics` and the tick history.
- * MetricCard already draws its own bordered box, so the sparkline
- * and label sit directly under it instead of inside another card.
+ * The sparkline sits directly under the card instead of inside
+ * another card, so the number stays the loudest thing on screen.
  */
 
 import { MetricCard } from "@/components/ui/MetricCard";
@@ -31,10 +29,11 @@ export function PlaygroundMetricCard({
 }: PlaygroundMetricCardProps) {
   return (
     <div className="flex flex-col">
-      <MetricCard label={label} value={value} unit={unit} tone={tone} />
-      <div className="mt-2 rounded-xl border-[1.5px] border-line bg-raised px-4 py-2">
-        <Sparkline values={history} label={`${label} over time`} />
-      </div>
+      <MetricCard label={label} value={value} unit={unit} tone={tone}>
+        <div className="mt-2 rounded-lg border-[1.5px] border-line bg-raised px-2 py-2">
+          <Sparkline values={history} label={`${label} over time`} />
+        </div>
+      </MetricCard>
       <EstimateLabel className="mt-2" />
     </div>
   );

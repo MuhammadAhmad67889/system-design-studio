@@ -13,7 +13,7 @@
  * hex colours, so it reads correctly opened on its own.
  */
 
-import type { NodeKind } from "@/lib/types";
+import type { DesignProject, NodeKind } from "@/lib/types";
 import {
   KIND_FILL_HEX,
   STATUS_FILL_HEX,
@@ -25,7 +25,8 @@ import {
 } from "@/lib/iso-node-svg";
 import { LAB_NODE_HEIGHT, LAB_NODE_WIDTH } from "@/lib/lab-viewport";
 import {
-  validateSavedProject,
+  checkImportFileSize,
+  validateSavedProjectDetailed,
   type LabFlowEdge,
   type LabFlowNode,
 } from "@/lib/lab-flow";
@@ -50,18 +51,27 @@ export function serializeProjectJson(project: unknown): string {
 /** Parse an imported file: a valid project, or a plain error message. */
 export function parseProjectFile(
   text: string,
-): { project: NonNullable<ReturnType<typeof validateSavedProject>> } | { error: string } {
+): { project: DesignProject; warnings?: string[] } | { error: string } {
+  const sizeError = checkImportFileSize(text);
+  if (sizeError) return { error: sizeError };
   let parsed: unknown;
   try {
     parsed = JSON.parse(text);
   } catch {
     return { error: "That file is not valid JSON." };
   }
-  const project = validateSavedProject(parsed);
-  if (!project) {
-    return { error: "That file is not a valid design: check it was exported from the Design Lab." };
+  const result = validateSavedProjectDetailed(parsed);
+  if (!result.project) {
+    return {
+      error:
+        result.errors[0] ??
+        "That file is not a valid design: check it was exported from the Design Lab.",
+    };
   }
-  return { project };
+  return {
+    project: result.project,
+    warnings: result.warnings.length > 0 ? result.warnings : undefined,
+  };
 }
 
 /** Point where a line leaving `from` towards `to` crosses the edge of the `from` box. */

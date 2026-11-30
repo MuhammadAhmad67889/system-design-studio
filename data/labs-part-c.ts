@@ -77,7 +77,7 @@ export const labsPartC: Lab[] = [
       {
         id: 'has-auth',
         kind: 'has-node',
-        nodeKind: 'service',
+        nodeKind: 'auth-service',
         label: 'Auth',
         minCount: 1,
         text: 'An Auth Service',
@@ -86,7 +86,7 @@ export const labsPartC: Lab[] = [
         id: 'gateway-auth-edge',
         kind: 'has-edge',
         fromKind: 'gateway',
-        toKind: 'service',
+        toKind: 'auth-service',
         text: 'The Gateway connects to the Auth Service',
       },
       {
@@ -119,7 +119,7 @@ export const labsPartC: Lab[] = [
           },
           {
             id: 'auth-service',
-            kind: 'service',
+            kind: 'auth-service',
             label: 'Auth Service',
             x: 560,
             y: 80,
@@ -219,7 +219,7 @@ export const labsPartC: Lab[] = [
       {
         id: 'has-logging',
         kind: 'has-node',
-        nodeKind: 'service',
+        nodeKind: 'logging',
         label: 'Logging',
         minCount: 1,
         text: 'A Logging node',
@@ -268,7 +268,7 @@ export const labsPartC: Lab[] = [
           },
           {
             id: 'logging',
-            kind: 'service',
+            kind: 'logging',
             label: 'Logging',
             x: 820,
             y: 320,

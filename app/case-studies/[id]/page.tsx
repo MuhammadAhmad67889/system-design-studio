@@ -255,6 +255,73 @@ export default async function CaseStudyPage({
             ))}
           </ul>
         </Section>
+
+        <Section
+          title="9. Non-functional requirements"
+          intro="What the system must be like, not just what it must do, grouped by quality."
+        >
+          <div className="space-y-4">
+            {study.nonFunctionalRequirements.map((group) => (
+              <div key={group.category}>
+                <h3 className="font-bold">{group.category}</h3>
+                <ul className="mt-1 list-disc space-y-1 pl-5 leading-relaxed text-muted">
+                  {group.items.map((item) => (
+                    <li key={item}>{item}</li>
+                  ))}
+                </ul>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          title="10. Failure scenarios"
+          intro="Things that can go wrong, what breaks, and how the design answers."
+        >
+          <div className="space-y-4">
+            {study.failureScenarios.map((row) => (
+              <div key={row.scenario}>
+                <h3 className="font-bold">{row.scenario}</h3>
+                <p className="mt-1 leading-relaxed">
+                  <strong>Impact: </strong>
+                  {row.impact}
+                </p>
+                <p className="mt-1 leading-relaxed text-muted">
+                  <strong>Mitigation: </strong>
+                  {row.mitigation}
+                </p>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          title="11. Scaling strategies"
+          intro="How the design grows when the exercise assumptions grow."
+        >
+          <div className="space-y-4">
+            {study.scalingStrategies.map((row) => (
+              <div key={row.trigger}>
+                <h3 className="font-bold">{row.trigger}</h3>
+                <p className="mt-1 leading-relaxed text-muted">{row.approach}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
+
+        <Section
+          title="12. Cost considerations"
+          intro="What drives cost up or down, and the trade-off behind each driver. No prices appear here: the pricing work lands in a later phase, so these are drivers in words, not figures."
+        >
+          <div className="space-y-4">
+            {study.costConsiderations.map((row) => (
+              <div key={row.driver}>
+                <h3 className="font-bold">{row.driver}</h3>
+                <p className="mt-1 leading-relaxed text-muted">{row.tradeoff}</p>
+              </div>
+            ))}
+          </div>
+        </Section>
       </div>
 
       <p className="mt-10">

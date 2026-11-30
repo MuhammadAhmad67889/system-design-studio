@@ -1,7 +1,10 @@
 /*
  * EventTimeline: the event log from the store, newest last.
  * Every entry is derived from a real change in the model state,
- * so the list only ever shows what actually happened.
+ * so the list only ever shows what actually happened. The store
+ * keeps the newest 200 entries; the full record lives in the
+ * history archive, so a long run cannot grow this list without
+ * limit.
  */
 
 import { usePlaygroundStore } from "@/store/playground-store";

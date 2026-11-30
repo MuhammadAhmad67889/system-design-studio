@@ -15,7 +15,8 @@ import type { LabTemplate } from '@/lib/types';
 import { cheatsheets } from '@/data/cheatsheets';
 import { caseStudies } from '@/data/case-studies';
 import { quizQuestions } from '@/data/quiz';
-import { buildSearchIndex, getChapter, getLesson, searchEntries } from '@/lib/content';
+import { buildSearchIndex, getChapter, getLesson, getSearchIndex, searchEntries } from '@/lib/content';
+import { NODE_KINDS } from '@/lib/lab-flow';
 
 /** Reduce a lab template to the node/edge shapes the checker reads. */
 function templateToGraph(template: LabTemplate): { nodes: CheckNode[]; edges: CheckEdge[] } {
@@ -165,8 +166,16 @@ describe('quiz', () => {
 });
 
 describe('cheatsheets', () => {
-  it('has 6 cheatsheets', () => {
-    expect(cheatsheets).toHaveLength(6);
+  it('has 12 cheatsheets: the original 6 plus the 6 Phase 6 sheets', () => {
+    expect(cheatsheets).toHaveLength(12);
+    expect(
+      cheatsheets.map((sheet) => sheet.id),
+    ).toContain('load-balancing');
+    expect(cheatsheets.map((sheet) => sheet.id)).toContain('cap-theorem');
+    expect(cheatsheets.map((sheet) => sheet.id)).toContain('message-queues');
+    expect(cheatsheets.map((sheet) => sheet.id)).toContain('api-design');
+    expect(cheatsheets.map((sheet) => sheet.id)).toContain('observability');
+    expect(cheatsheets.map((sheet) => sheet.id)).toContain('cloud-architecture');
   });
 
   it('covers chapters 6 and 7 with the Architecture and Security sheets', () => {
@@ -217,11 +226,8 @@ describe('search', () => {
       kinds.set(entry.kind, (kinds.get(entry.kind) ?? 0) + 1);
     }
     expect(kinds.get('lesson')).toBe(40);
-    expect(kinds.get('cheatsheet')).toBe(6);
-    // Case-study count is owned by the case-study content, not this
-    // test: pin only that the index carries at least one, including
-    // the URL shortener study this suite also checks elsewhere.
-    expect(kinds.get('case-study')).toBeGreaterThanOrEqual(1);
+    expect(kinds.get('cheatsheet')).toBe(12);
+    expect(kinds.get('case-study')).toBe(12);
     expect(index.some((entry) => entry.kind === 'case-study' && entry.id === 'url-shortener')).toBe(true);
     expect(kinds.get('lab')).toBe(9);
     expect(kinds.get('quiz')).toBe(quizQuestions.length);
@@ -230,6 +236,15 @@ describe('search', () => {
       expect(entry.subtitle.trim().length).toBeGreaterThan(0);
       expect(entry.href.startsWith('/')).toBe(true);
     }
+  });
+
+  it('reuses one cached index instead of rebuilding it per query', () => {
+    // A fresh build and the cached copy hold the same entries; the
+    // cached copy is the same array on every call, so typing in the
+    // search box or palette never pays the build cost twice.
+    expect(getSearchIndex()).toBe(getSearchIndex());
+    expect(getSearchIndex()).toEqual(buildSearchIndex());
+    expect(searchEntries('cache').length).toBeGreaterThan(0);
   });
 
   it('returns no results for queries shorter than 2 characters', () => {
@@ -256,6 +271,43 @@ describe('search', () => {
     expect(results.some((entry) => entry.kind === 'cheatsheet' && entry.id === 'architecture-patterns')).toBe(
       true,
     );
+  });
+
+  it('finds the new Phase 6 cheatsheets from their own terms', () => {
+    // Each new sheet carries a distinctive term from its own sections.
+    const cases: [string, string][] = [
+      ['least connections', 'load-balancing'],
+      ['dead-letter queue', 'message-queues'],
+      ['idempotency key', 'api-design'],
+      ['four golden signals', 'observability'],
+      ['availability zones', 'cloud-architecture'],
+      ['partition tolerance', 'cap-theorem'],
+    ];
+    for (const [query, id] of cases) {
+      const results = searchEntries(query);
+      expect(
+        results.some((entry) => entry.kind === 'cheatsheet' && entry.id === id),
+        `search for "${query}" should find ${id}`,
+      ).toBe(true);
+    }
+  });
+
+  it('finds a lesson from a term that only appears in a Phase 6 extra', () => {
+    // "poison message" appears in the l22 extras, not in the lesson steps.
+    const results = searchEntries('poison message');
+    expect(results.some((entry) => entry.kind === 'lesson' && entry.id === 'l22')).toBe(true);
+  });
+
+  it('finds a new case study from a term in its failure scenarios', () => {
+    // "geospatial index" is the ride-sharing study's matching answer.
+    const results = searchEntries('geospatial index');
+    expect(results.some((entry) => entry.kind === 'case-study' && entry.id === 'ride-sharing')).toBe(true);
+  });
+
+  it('finds a new case study from a term in its cost considerations', () => {
+    // "fan-out writes" is a cost driver in the social-network study.
+    const results = searchEntries('fan-out writes');
+    expect(results.some((entry) => entry.kind === 'case-study' && entry.id === 'social-network')).toBe(true);
   });
 
   it('finds the Security cheatsheet from a secrets term', () => {
@@ -350,9 +402,7 @@ describe('labs', () => {
   });
 
   it('keeps starter and solution templates valid: unique node ids, edges point at real nodes', () => {
-    const validKinds = new Set([
-      'user', 'client', 'dns', 'lb', 'gateway', 'server', 'db', 'cache', 'queue', 'cdn', 'service',
-    ]);
+    const validKinds = new Set(NODE_KINDS);
     for (const lab of allLabs) {
       for (const template of [lab.starter, lab.solution.template]) {
         const ids = template.nodes.map((n) => n.id);
