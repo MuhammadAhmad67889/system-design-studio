@@ -10,34 +10,45 @@
  * data. Every colour and font in the app goes through these tokens;
  * components use the tokens, never literal colours.
  *
+ * Dark-first: `:root` carries the dark palette, so a fresh visitor
+ * sees dark on first paint even before any script runs. `.dark`
+ * repeats the same dark palette for the explicit dark choice, and
+ * `.light` carries the full light palette for visitors who pick
+ * light with the toggle. Both themes keep their complete token
+ * sets, including the diagram palette.
+ *
  * Contrast, checked against --bg in both themes: --muted, --healthy
  * and --danger are all at least 4.5:1. --amber is a figure colour for
  * ink plates only, never body text on paper.
  */
 :root {
-  --bg: #edf0f4;
-  --surface: #f8f9fb;
-  --surface-raised: #fbfeff;
-  --ink: #0a0d13;
-  --muted: #565b64;
-  --line: #b9bec5;
+  --bg: #14171c;
+  --surface: #1d2127;
+  --surface-raised: #262b33;
+  --ink: #eff2f5;
+  --muted: #a9aebb;
+  --line: #3a3f47;
   /* Stronger line for form controls: input/select/textarea borders
      must reach 3:1 against the surface (4.04:1 light, 4.82:1 dark). */
-  --line-strong: #757b85;
-  --ink-rule: #34383f;
-  --accent: #2055e1;
+  --line-strong: #858d99;
+  --ink-rule: #565d68;
+  --accent: #2f6fe8;
   --accent-ink: #ffffff;
   --amber: #f4b522;
+  --amber-ink: #f4b522;
+  /* Warn text: --amber is too pale on light surfaces (1.81:1), so
+     warn values use this darker amber in light and --amber in dark. */
+  --amber-ink: #f4b522;
   /* Ink plate: stays dark in both themes, so amber figures on it
      always read. The plate is darker than --bg in dark mode. */
-  --plate: #0a0d13;
+  --plate: #080b10;
   --on-plate: #edf0f4;
-  --leaf: #b3d2a8;
-  --leaf-deep: #7fae72;
-  --sky: #b9d2e8;
-  --lilac: #cfc2e8;
-  --healthy: #2e6b34;
-  --danger: #b3261e;
+  --leaf: #33482e;
+  --leaf-deep: #47663f;
+  --sky: #2b4258;
+  --lilac: #463d5c;
+  --healthy: #93d09e;
+  --danger: #f08a7c;
 
   /* Radius: square-ish, pills only for tags. */
   --radius-sm: 2px;
@@ -49,19 +60,6 @@
   --rule-hair: 1px;
   --rule-bar: 2px;
 
-  /* Layered shadows, only under floating surfaces — never on cards. */
-  --shadow-sm: 0 1px 2px rgb(10 13 19 / 0.08);
-  --shadow-md: 0 8px 16px -8px rgb(10 13 19 / 0.25);
-  --shadow-lg: 0 24px 40px -24px rgb(10 13 19 / 0.55);
-
-  /* Spacing rhythm, in one scale. */
-  --space-xs: 0.25rem;
-  --space-sm: 0.5rem;
-  --space-md: 1rem;
-  --space-lg: 1.5rem;
-  --space-xl: 2.5rem;
-  --space-2xl: 4rem;
-
   /* Type scale: one display size, body copy at 1.55 line-height. */
   --text-display: 2.75rem;
   --leading-tight: 1.1;
@@ -69,7 +67,109 @@
   --leading-relaxed: 1.7;
 
   /* Diagram palette. The renderer reads these, so diagram fills and
-     text follow the theme instead of staying light pastels in dark. */
+     text follow the theme instead of staying light pastels in dark.
+     The green fills are darkened to #2b4527 (from #2f4a2c) so the
+     muted sublabel text on them stays at 4.5:1 or better. */
+  --diagram-fill-user: #6b4e1e;
+  --diagram-fill-client: #274b66;
+  --diagram-fill-dns: #463a63;
+  --diagram-fill-lb: #6b4e1e;
+  --diagram-fill-gateway: #274b66;
+  --diagram-fill-server: #274b66;
+  --diagram-fill-db: #463a63;
+  --diagram-fill-cache: #2b4527;
+  --diagram-fill-queue: #6b4e1e;
+  --diagram-fill-cdn: #274b66;
+  --diagram-fill-service: #2b4527;
+  --diagram-fill-redis: #6b4e1e;
+  --diagram-fill-kafka: #463a63;
+  --diagram-fill-k8s: #274b66;
+  --diagram-fill-docker: #274b66;
+  --diagram-fill-monitoring: #2b4527;
+  --diagram-fill-security: #463a63;
+  --diagram-text: #eff2f5;
+  --diagram-text-muted: #a9aebb;
+  --diagram-status-healthy: #5d8a55;
+  --diagram-status-busy: #8a6a2a;
+  --diagram-status-degraded: #8a6a2a;
+  --diagram-status-failed: #a34a3e;
+  --diagram-status-idle: #6e6a61;
+}
+
+/* Explicit dark choice: same values as :root, so the toggle and the
+   pre-paint script can name the theme without changing the colours. */
+.dark {
+  --bg: #14171c;
+  --surface: #1d2127;
+  --surface-raised: #262b33;
+  --ink: #eff2f5;
+  --muted: #a9aebb;
+  --line: #3a3f47;
+  --line-strong: #858d99;
+  --ink-rule: #565d68;
+  --accent: #2f6fe8;
+  --accent-ink: #ffffff;
+  --amber: #f4b522;
+  --plate: #080b10;
+  --on-plate: #edf0f4;
+  --leaf: #33482e;
+  --leaf-deep: #47663f;
+  --sky: #2b4258;
+  --lilac: #463d5c;
+  --healthy: #93d09e;
+  --danger: #f08a7c;
+
+  /* Dark fills stay deep so light diagram text reads on them. */
+  --diagram-fill-user: #6b4e1e;
+  --diagram-fill-client: #274b66;
+  --diagram-fill-dns: #463a63;
+  --diagram-fill-lb: #6b4e1e;
+  --diagram-fill-gateway: #274b66;
+  --diagram-fill-server: #274b66;
+  --diagram-fill-db: #463a63;
+  --diagram-fill-cache: #2b4527;
+  --diagram-fill-queue: #6b4e1e;
+  --diagram-fill-cdn: #274b66;
+  --diagram-fill-service: #2b4527;
+  --diagram-fill-redis: #6b4e1e;
+  --diagram-fill-kafka: #463a63;
+  --diagram-fill-k8s: #274b66;
+  --diagram-fill-docker: #274b66;
+  --diagram-fill-monitoring: #2b4527;
+  --diagram-fill-security: #463a63;
+  --diagram-text: #eff2f5;
+  --diagram-text-muted: #a9aebb;
+  --diagram-status-healthy: #5d8a55;
+  --diagram-status-busy: #8a6a2a;
+  --diagram-status-degraded: #8a6a2a;
+  --diagram-status-failed: #a34a3e;
+  --diagram-status-idle: #6e6a61;
+}
+
+/* Light choice: the full light palette, applied when the visitor
+   picks light with the toggle. */
+.light {
+  --bg: #edf0f4;
+  --surface: #f8f9fb;
+  --surface-raised: #fbfeff;
+  --ink: #0a0d13;
+  --muted: #565b64;
+  --line: #b9bec5;
+  --line-strong: #757b85;
+  --ink-rule: #34383f;
+  --accent: #2055e1;
+  --accent-ink: #ffffff;
+  --amber: #f4b522;
+  --amber-ink: #7a5c00;
+  --plate: #0a0d13;
+  --on-plate: #edf0f4;
+  --leaf: #b3d2a8;
+  --leaf-deep: #7fae72;
+  --sky: #b9d2e8;
+  --lilac: #cfc2e8;
+  --healthy: #2e6b34;
+  --danger: #b3261e;
+
   --diagram-fill-user: #ebaf49;
   --diagram-fill-client: #c8dcef;
   --diagram-fill-dns: #dccef2;
@@ -96,58 +196,6 @@
   --diagram-status-idle: #756f65;
 }
 
-.dark {
-  --bg: #14171c;
-  --surface: #1d2127;
-  --surface-raised: #262b33;
-  --ink: #eff2f5;
-  --muted: #a9aebb;
-  --line: #3a3f47;
-  --line-strong: #858d99;
-  --ink-rule: #565d68;
-  --accent: #2f6fe8;
-  --accent-ink: #ffffff;
-  --amber: #f4b522;
-  --plate: #080b10;
-  --on-plate: #edf0f4;
-  --leaf: #33482e;
-  --leaf-deep: #47663f;
-  --sky: #2b4258;
-  --lilac: #463d5c;
-  --healthy: #93d09e;
-  --danger: #f08a7c;
-
-  --shadow-sm: 0 1px 2px rgb(0 0 0 / 0.4);
-  --shadow-md: 0 8px 16px -8px rgb(0 0 0 / 0.55);
-  --shadow-lg: 0 24px 40px -24px rgb(0 0 0 / 0.7);
-
-  /* Dark fills stay deep so light diagram text reads on them. */
-  --diagram-fill-user: #6b4e1e;
-  --diagram-fill-client: #274b66;
-  --diagram-fill-dns: #463a63;
-  --diagram-fill-lb: #6b4e1e;
-  --diagram-fill-gateway: #274b66;
-  --diagram-fill-server: #274b66;
-  --diagram-fill-db: #463a63;
-  --diagram-fill-cache: #2f4a2c;
-  --diagram-fill-queue: #6b4e1e;
-  --diagram-fill-cdn: #274b66;
-  --diagram-fill-service: #2f4a2c;
-  --diagram-fill-redis: #6b4e1e;
-  --diagram-fill-kafka: #463a63;
-  --diagram-fill-k8s: #274b66;
-  --diagram-fill-docker: #274b66;
-  --diagram-fill-monitoring: #2f4a2c;
-  --diagram-fill-security: #463a63;
-  --diagram-text: #eff2f5;
-  --diagram-text-muted: #a9aebb;
-  --diagram-status-healthy: #5d8a55;
-  --diagram-status-busy: #8a6a2a;
-  --diagram-status-degraded: #8a6a2a;
-  --diagram-status-failed: #a34a3e;
-  --diagram-status-idle: #6e6a61;
-}
-
 @theme inline {
   --color-bg: var(--bg);
   --color-surface: var(--surface);
@@ -163,6 +211,7 @@
   --color-leaf: var(--leaf);
   --color-leaf-deep: var(--leaf-deep);
   --color-amber: var(--amber);
+  --color-amber-ink: var(--amber-ink);
   --color-sky: var(--sky);
   --color-lilac: var(--lilac);
   --color-healthy: var(--healthy);
@@ -174,9 +223,6 @@
   --radius-md: var(--radius-md);
   --radius-lg: var(--radius-lg);
   --radius-pill: var(--radius-pill);
-  --shadow-sm: var(--shadow-sm);
-  --shadow-md: var(--shadow-md);
-  --shadow-lg: var(--shadow-lg);
   --text-display: var(--text-display);
 }
 
@@ -294,4 +340,27 @@ h1, h2, h3, h4 {
 .sim-paused .sim-pulse,
 .sim-paused .sim-flow-line {
   animation-play-state: paused;
+}
+
+/*
+ * Stored "Reduce motion" choice (Settings stores `sds-reduce-motion`
+ * as `reduce`): the same reductions the device setting gets, switched
+ * on by the `.reduce-motion` class the layout script adds to <html>
+ * before first paint, so the choice survives a reload. `system` adds
+ * no class and the device setting alone decides.
+ */
+html.reduce-motion .sim-particle,
+html.reduce-motion .sim-pulse,
+html.reduce-motion .sim-flow-line {
+  animation: none;
+}
+html.reduce-motion,
+html.reduce-motion *,
+html.reduce-motion *::before,
+html.reduce-motion *::after {
+  transition: none !important;
+  animation: none !important;
+}
+html.reduce-motion {
+  scroll-behavior: auto;
 }

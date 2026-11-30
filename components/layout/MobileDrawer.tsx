@@ -3,13 +3,13 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { BookOpen, Check, ChevronRight, X } from "lucide-react";
-import { chapters, TOTAL_LESSONS } from "@/lib/content";
-import { NAV_LINKS } from "@/lib/nav-links";
-import { chapterColorClass } from "@/lib/chapter-colors";
+import { ChevronRight, X } from "lucide-react";
+import { TOTAL_LESSONS } from "@/lib/content";
+import { SIDEBAR_LINKS } from "@/lib/nav-links";
 import { useProgressStore } from "@/store/progress-store";
 import { SearchBox } from "@/components/ui/SearchBox";
 import { ProgressBar } from "@/components/ui/ProgressBar";
+import { ChapterTree } from "@/components/learn/ChapterTree";
 import { percentComplete } from "@/lib/progress";
 
 interface MobileDrawerProps {
@@ -125,20 +125,22 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
         </div>
 
         <nav aria-label="Mobile" className="border-b border-line px-2 py-2">
-          {NAV_LINKS.map((link) => {
+          {SIDEBAR_LINKS.map((link) => {
             const active =
               pathname === link.href || pathname.startsWith(`${link.href}/`);
+            const Icon = link.icon;
             return (
               <Link
                 key={link.href}
                 href={link.href}
                 onClick={onClose}
                 aria-current={active ? "page" : undefined}
-                className={`flex items-center justify-between rounded-lg px-3 py-2.5 font-display text-sm font-bold ${
+                className={`flex items-center gap-3 rounded-lg px-3 py-2.5 font-display text-sm font-bold ${
                   active ? "bg-leaf text-ink" : "text-ink hover:bg-raised"
                 }`}
               >
-                {link.label}
+                <Icon className="h-4 w-4 shrink-0 text-muted" aria-hidden />
+                <span className="min-w-0 flex-1">{link.label}</span>
                 <ChevronRight className="h-4 w-4 text-muted" aria-hidden />
               </Link>
             );
@@ -164,62 +166,7 @@ export function MobileDrawer({ open, onClose }: MobileDrawerProps) {
           <p className="px-3 pb-1 pt-2 font-display text-xs font-bold text-muted">
             Chapters
           </p>
-          {chapters.map((chapter) => (
-            <details key={chapter.id} className="group">
-              <summary className="flex cursor-pointer list-none items-center gap-2 rounded-lg px-3 py-2 font-display text-sm font-bold text-ink hover:bg-raised">
-                <span
-                  className={`h-3 w-3 shrink-0 rounded-sm border border-line ${chapterColorClass[chapter.color]}`}
-                  aria-hidden
-                />
-                <span className="min-w-0 flex-1 truncate">
-                  {chapter.number}. {chapter.title}
-                </span>
-                <span className="font-mono text-xs font-normal text-muted">
-                  {
-                    chapter.lessons.filter((l) =>
-                      completedLessonIds.includes(l.id),
-                    ).length
-                  }
-                  /{chapter.lessons.length}
-                </span>
-              </summary>
-              <ul className="pb-1 pl-8">
-                {chapter.lessons.map((lesson) => {
-                  const done = completedLessonIds.includes(lesson.id);
-                  const active = pathname === `/learn/${lesson.id}`;
-                  return (
-                    <li key={lesson.id}>
-                      <Link
-                        href={`/learn/${lesson.id}`}
-                        onClick={onClose}
-                        aria-current={active ? "page" : undefined}
-                        className={`flex items-center gap-2 rounded-lg px-2 py-1.5 text-sm ${
-                          active
-                            ? "bg-leaf font-bold text-ink"
-                            : "text-muted hover:text-ink"
-                        }`}
-                      >
-                        {done ? (
-                          <Check
-                            className="h-3.5 w-3.5 shrink-0 text-healthy"
-                            aria-label="Completed"
-                          />
-                        ) : (
-                          <BookOpen
-                            className="h-3.5 w-3.5 shrink-0"
-                            aria-hidden
-                          />
-                        )}
-                        <span className="min-w-0 flex-1 truncate">
-                          {lesson.number}. {lesson.title}
-                        </span>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            </details>
-          ))}
+          <ChapterTree variant="collapsible" onNavigate={onClose} />
         </div>
       </div>
     </div>

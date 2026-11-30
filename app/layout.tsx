@@ -2,8 +2,7 @@ import type { Metadata } from "next";
 import { Inter, IBM_Plex_Mono } from "next/font/google";
 import "./globals.css";
 import { ThemeProvider } from "@/components/theme-provider";
-import { TopNav } from "@/components/layout/TopNav";
-import { Footer } from "@/components/layout/Footer";
+import { AppShell } from "@/components/layout/AppShell";
 
 const inter = Inter({
   variable: "--font-inter",
@@ -24,17 +23,37 @@ export const metadata: Metadata = {
 
 /*
  * Runs before first paint so the page never flashes the wrong theme.
- * Mirrors ThemeProvider's readInitialTheme exactly: the stored
- * `sds-theme` value wins; with nothing stored, the system preference
- * decides. The provider takes over from here on mount.
+ * Mirrors ThemeProvider's mode logic exactly: the stored
+ * `sds-theme-mode` wins (light / dark / system, where system reads
+ * the device setting); with nothing stored, dark is the default,
+ * and an older `sds-theme` pick is honoured as a fallback. It also
+ * adds `.reduce-motion` to <html> when the stored motion choice is
+ * `reduce`, so that choice survives a reload. The provider takes
+ * over from here on mount.
  */
 const themeScript = `
  try {
- var theme = localStorage.getItem('sds-theme');
- if (theme !== 'dark' && theme !== 'light') {
- theme = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+ var mode = localStorage.getItem('sds-theme-mode');
+ var theme = 'dark';
+ if (mode === 'light' || mode === 'dark') {
+ theme = mode;
+ } else if (mode === 'system') {
+ if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+ theme = 'dark';
+ } else {
+ theme = 'light';
  }
- if (theme === 'dark') document.documentElement.classList.add('dark');
+ } else {
+ var legacy = localStorage.getItem('sds-theme');
+ if (legacy === 'light' || legacy === 'dark') {
+ theme = legacy;
+ }
+ }
+ document.documentElement.classList.toggle('dark', theme === 'dark');
+ document.documentElement.classList.toggle('light', theme === 'light');
+ if (localStorage.getItem('sds-reduce-motion') === 'reduce') {
+ document.documentElement.classList.add('reduce-motion');
+ }
  } catch (e) {}
 `;
 
@@ -48,13 +67,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       <head>
         <script dangerouslySetInnerHTML={{ __html: themeScript }} />
       </head>
-      <body className="flex min-h-screen flex-col bg-bg font-sans text-ink">
+      <body className="min-h-screen bg-bg font-sans text-ink">
         <ThemeProvider>
-          <TopNav />
-          <main id="main-content" className="w-full flex-1">
-            {children}
-          </main>
-          <Footer />
+          <AppShell>{children}</AppShell>
         </ThemeProvider>
       </body>
     </html>
