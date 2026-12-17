@@ -48,7 +48,7 @@ Requires Node 20+ and pnpm.
 There is no backend in this build and no account system. Curriculum
 content lives in typed data files under `data/`; progress, bookmarks
 and Design Lab projects live in localStorage
-(`sds-progress-v1`, `sds-lab-projects`, `sds-theme`).
+(`sds-progress-v1`, `sds-lab-projects`, `sds-theme-mode`).
 
 To plug in Supabase later, replace the imports in `lib/content.ts`
 with Supabase queries returning the same shapes, and add:
@@ -67,8 +67,9 @@ is gitignored.
 ## Project layout
 
 See `SPEC.md` for architecture, the ER diagram, component hierarchy
-and the simulation-engine design. `DEVELOPMENT_STATUS.md` tracks
-what is done, what is pending, test status and known bugs.
+and the simulation-engine design. Routes live in `app/`, shared UI in
+`components/`, curriculum content in `data/`, and browser state in
+`store/`.
 
 ## Deployment
 

@@ -4,7 +4,7 @@ Interactive system design learning web app. Next.js 16 (App Router) +
 React 19 + TypeScript strict + Tailwind CSS v4, Zustand, React Flow
 (`@xyflow/react`), Lucide icons. Local-first: curriculum content is typed
 data files in `data/`; guest progress lives in localStorage. No backend
-yet — Supabase integration is a later phase (see DEVELOPMENT_STATUS.md).
+yet — Supabase integration comes later, if it is needed at all.
 
 ## Architecture
 
