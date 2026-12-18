@@ -67,7 +67,7 @@ user_preferences(profile_id PK FK, theme, updated_at)
 Local-first mapping: `profiles` → guest (no row); `lesson_progress` →
 `progress-store` localStorage key `sds-progress-v1`; `design_projects` →
 localStorage key `sds-lab-projects`; `user_preferences.theme` →
-localStorage key `sds-theme`. RLS and auth arrive with the Supabase phase.
+localStorage key `sds-theme-mode` (a legacy `sds-theme` pick is still honoured). RLS and auth arrive with the Supabase phase.
 
 ## Component hierarchy (key screens)
 
